@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+:root {
+  --bg: #0b0b10;
+  --panel: #14141c;
+  --border: #25252f;
+  --accent: #ffd166;
+}
+
+body {
+  background: var(--bg);
+  color: #e8e8ee;
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-[var(--accent)];
+  }
+  .btn {
+    @apply inline-block rounded border border-zinc-600 px-3 py-2 text-sm text-zinc-100 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-primary {
+    @apply inline-block rounded bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-black hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-danger {
+    @apply inline-block rounded border border-red-800 px-3 py-2 text-sm text-red-300 hover:bg-red-950 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+}

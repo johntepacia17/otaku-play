@@ -1,0 +1,40 @@
+{
+  "name": "otakuplay",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "AI agent that turns MyAnimeList news into Facebook posters for the OtakuPlay page",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "dev": "npm-run-all --parallel dev:web dev:worker",
+    "dev:web": "npm run dev -w @otakuplay/web",
+    "dev:worker": "npm run dev -w @otakuplay/worker",
+    "db:dev": "tsx scripts/dev-postgres.ts",
+    "db:generate": "npm run generate -w @otakuplay/db",
+    "db:migrate": "npm run migrate -w @otakuplay/db",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "admin:set": "tsx scripts/set-admin.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "embedded-postgres": "^18.4.0-beta.17",
+    "eslint": "^9.0.0",
+    "eslint-config-prettier": "^10.0.0",
+    "npm-run-all2": "^8.0.0",
+    "prettier": "^3.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^3.0.0",
+    "bcryptjs": "^3.0.0"
+  }
+}

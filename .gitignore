@@ -1,0 +1,16 @@
+node_modules
+.next
+dist
+.env
+.env.local
+storage/
+.pgdata/
+*.tsbuildinfo
+.admin-credentials.tmp
+web.log
+worker.log
+pg.log
+**/next-env.d.ts
+packages/db/src/generated/
+apps/web/AGENTS.md
+apps/web/CLAUDE.md

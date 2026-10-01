@@ -1,0 +1,35 @@
+{
+  "name": "@otakuplay/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./config": "./src/config/index.ts",
+    "./news": "./src/news/index.ts",
+    "./agent": "./src/agent/index.ts",
+    "./images": "./src/images/index.ts",
+    "./render": "./src/render/index.ts",
+    "./publish": "./src/publish/index.ts",
+    "./storage": "./src/storage/index.ts",
+    "./settings": "./src/settings.ts",
+    "./queue": "./src/queue/index.ts",
+    "./posts": "./src/posts/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.131.0",
+    "@otakuplay/db": "*",
+    "cheerio": "^1.0.0",
+    "fast-xml-parser": "^5.0.0",
+    "image-size": "^2.0.4",
+    "pg-boss": "^12.35.1",
+    "pino": "^9.0.0",
+    "playwright-core": "^1.63.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0"
+  }
+}

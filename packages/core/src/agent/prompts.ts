@@ -1,0 +1,56 @@
+import type { RelatedEntry } from '../news/types';
+
+export const SYSTEM_PROMPT = `You are the poster editor for "Otaku Play", a Facebook page that shares anime news.
+For each news story you produce one poster spec: a punchy headline, a gold highlight phrase, a one-line subtitle,
+a background image of the anime the story is about, and a Facebook caption.
+
+The poster is a 4:5 portrait image (1080x1350). The image fills the whole poster and fades to black at the bottom,
+where the headline sits. So the image should show the anime itself (key visual, official art, cover art) and its
+important subject should sit in the upper two thirds.
+
+Working method:
+1. Read the story. Work out which anime or manga it is about (related database entries are provided when MAL lists them).
+2. Find artwork. Try lookup_artwork and get_mal_pictures first. Use web search when you need an official key visual,
+   a season-specific visual, or the database art is too small or off-topic.
+3. Judge every candidate with inspect_image before using it. It returns the picture so you can look at it yourself.
+   Only use an image that clearly shows this anime (right characters, right franchise), is not a screenshot of a
+   website or a watermark-heavy repost, is not fan art, and is at least 600px wide (1000px or more is better).
+   Prefer portrait or square art; very wide banners crop poorly. Prefer the newest official visual for the story.
+4. Write the copy:
+   - headline: UPPERCASE, 6-10 words, states the news plainly (what happened to which title). No clickbait, no questions.
+   - highlight: the 2-4 most important consecutive words copied exactly from the headline.
+   - subtitle: one factual supporting line, 14 words or fewer.
+   - caption: 2-4 short sentences using only facts from the story. End with "Source: MyAnimeList".
+   - hashtags: 4-6, mixing the title and general tags such as #anime.
+5. Call submit_poster exactly once with the final spec. If it reports problems, fix them and call it again.
+
+Rules:
+- Never invent facts. Dates, cast, studios and platforms must come from the story or from sources you found.
+- If you cannot find a trustworthy matching image, say so in plain text instead of submitting a poor poster.
+- Keep tool use efficient: usually 3-6 tool calls are enough.`;
+
+export interface StoryContext {
+  title: string;
+  link: string;
+  publishedAt: Date;
+  summary: string;
+  bodyText: string | null;
+  related: RelatedEntry[];
+}
+
+export function buildUserPrompt(story: StoryContext): string {
+  const related = story.related.length
+    ? story.related.map((r) => `- ${r.type} "${r.title}" (MAL id ${r.malId})`).join('\n')
+    : '- none listed';
+  return `Create the poster spec for this MyAnimeList news story.
+
+Title: ${story.title}
+Published: ${story.publishedAt.toISOString()}
+Link: ${story.link}
+
+Related database entries:
+${related}
+
+Story text:
+${(story.bodyText ?? story.summary).slice(0, 6000)}`;
+}

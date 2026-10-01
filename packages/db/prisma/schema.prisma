@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum NewsStatus {
+  NEW
+  SKIPPED
+  QUEUED
+  DRAFTED
+}
+
+enum PostStatus {
+  GENERATING
+  READY
+  APPROVED
+  PUBLISHING
+  PUBLISHED
+  FAILED
+  REJECTED
+}
+
+enum ImageSource {
+  ANILIST
+  JIKAN
+  MAL_ARTICLE
+  WEB
+  UPLOAD
+}
+
+model NewsItem {
+  id           String     @id @default(cuid())
+  guid         String     @unique
+  title        String
+  link         String
+  summary      String
+  thumbnailUrl String?
+  publishedAt  DateTime
+  bodyText     String?
+  relatedAnime Json?
+  status       NewsStatus @default(NEW)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  posts        Post[]
+
+  @@index([status, publishedAt])
+}
+
+model Post {
+  id             String           @id @default(cuid())
+  newsItemId     String
+  newsItem       NewsItem         @relation(fields: [newsItemId], references: [id], onDelete: Cascade)
+  status         PostStatus       @default(GENERATING)
+  tag            String           @default("NEWS")
+  headline       String?
+  highlight      String?
+  subtitle       String?
+  caption        String?
+  hashtags       String[]
+  imageUrl       String?
+  imageCredit    String?
+  posterPath     String?
+  fbPostId       String?
+  canvaDesignUrl String?
+  error          String?
+  publishedAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  candidates     ImageCandidate[]
+  runs           AgentRun[]
+
+  @@index([status, createdAt])
+  @@index([newsItemId])
+}
+
+model ImageCandidate {
+  id          String      @id @default(cuid())
+  postId      String
+  post        Post        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  url         String
+  source      ImageSource
+  width       Int?
+  height      Int?
+  matchScore  Float?
+  matchReason String?
+  selected    Boolean     @default(false)
+
+  @@index([postId])
+}
+
+model AgentRun {
+  id           String   @id @default(cuid())
+  postId       String
+  post         Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  model        String
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  durationMs   Int      @default(0)
+  transcript   Json?
+  error        String?
+  createdAt    DateTime @default(now())
+
+  @@index([postId])
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}

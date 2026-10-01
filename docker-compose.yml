@@ -1,0 +1,57 @@
+# Production-style stack: Postgres + one-off migration + web dashboard + worker.
+#   cp .env.example .env   (fill in the secrets)   then   docker compose up -d --build
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://otakuplay:otakuplay@postgres:5432/otakuplay
+  APP_URL: ${PUBLIC_APP_URL:-http://web:3000}
+  STORAGE_DIR: /app/storage
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: otakuplay
+      POSTGRES_PASSWORD: otakuplay
+      POSTGRES_DB: otakuplay
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U otakuplay']
+      interval: 5s
+      retries: 10
+
+  migrate:
+    build: { context: ., target: migrate }
+    environment: *app-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    build: { context: ., target: web }
+    restart: unless-stopped
+    env_file: .env
+    environment: *app-env
+    ports: ['3000:3000']
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    build: { context: ., target: worker }
+    restart: unless-stopped
+    env_file: .env
+    # The worker screenshots the web app, so APP_URL must be reachable from this container.
+    environment:
+      <<: *app-env
+      APP_URL: http://web:3000
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      web: { condition: service_started }
+
+volumes:
+  pgdata:
+  storage:
