@@ -63,6 +63,12 @@ model Post {
   hashtags       String[]
   imageUrl       String?
   imageCredit    String?
+  imageWidth     Int?
+  imageHeight    Int?
+  /// Point of interest in the image (0-1) that the poster layout keeps in the upper half.
+  focusX         Float            @default(0.5)
+  focusY         Float            @default(0.5)
+  zoom           Float            @default(1)
   posterPath     String?
   fbPostId       String?
   canvaDesignUrl String?

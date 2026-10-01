@@ -60,7 +60,13 @@ export class PostService {
       });
 
       await db.$transaction([
-        db.post.update({ where: { id: postId }, data: postFieldsFromSpec(result.spec) }),
+        db.post.update({
+          where: { id: postId },
+          data: postFieldsFromSpec(
+            result.spec,
+            result.candidates.find((c) => c.url === result.spec.imageUrl),
+          ),
+        }),
         db.imageCandidate.deleteMany({ where: { postId } }),
         db.imageCandidate.createMany({
           data: result.candidates.map((c) => ({
@@ -172,7 +178,7 @@ export class PostService {
   }
 }
 
-function postFieldsFromSpec(spec: PosterSpec) {
+function postFieldsFromSpec(spec: PosterSpec, image?: { width: number; height: number }) {
   return {
     tag: spec.tag,
     headline: spec.headline,
@@ -182,5 +188,10 @@ function postFieldsFromSpec(spec: PosterSpec) {
     hashtags: spec.hashtags,
     imageUrl: spec.imageUrl,
     imageCredit: spec.imageCredit,
+    imageWidth: image?.width ?? null,
+    imageHeight: image?.height ?? null,
+    focusX: spec.focus.x,
+    focusY: spec.focus.y,
+    zoom: spec.focus.zoom,
   };
 }

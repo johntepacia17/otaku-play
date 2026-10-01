@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@otakuplay/db';
 import { PublishError } from '../config/errors';
+import { fetchImage } from '../images/image-fetcher';
 
 export interface PostEdits {
   tag: string;
@@ -10,6 +11,9 @@ export interface PostEdits {
   hashtags: string[];
   imageUrl: string;
   imageCredit: string;
+  focusX: number;
+  focusY: number;
+  zoom: number;
 }
 
 /** Applies human edits from the review screen. The poster must be re-rendered afterwards. */
@@ -19,11 +23,18 @@ export async function updatePostFields(db: PrismaClient, postId: string, edits: 
   if (highlight && !headline.includes(highlight)) {
     throw new Error('The highlight must be a phrase that appears in the headline.');
   }
+  const known = await db.imageCandidate.findFirst({ where: { postId, url: edits.imageUrl } });
+  const size =
+    known?.width && known.height
+      ? { width: known.width, height: known.height }
+      : await measureImage(edits.imageUrl);
   await db.$transaction([
     db.post.update({
       where: { id: postId },
       data: {
         ...edits,
+        imageWidth: size?.width ?? null,
+        imageHeight: size?.height ?? null,
         headline,
         highlight,
         tag: edits.tag.trim().toUpperCase() || 'NEWS',
@@ -52,4 +63,14 @@ export async function approvePost(db: PrismaClient, postId: string): Promise<voi
 
 export async function rejectPost(db: PrismaClient, postId: string): Promise<void> {
   await db.post.update({ where: { id: postId }, data: { status: 'REJECTED' } });
+}
+
+/** Pixel size of a custom image URL; null when it cannot be fetched (the poster then falls back to centred cover). */
+async function measureImage(url: string): Promise<{ width: number; height: number } | null> {
+  try {
+    const { width, height } = await fetchImage(url);
+    return { width, height };
+  } catch {
+    return null;
+  }
 }

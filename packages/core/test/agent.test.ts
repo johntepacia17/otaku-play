@@ -10,6 +10,7 @@ const baseSpec: PosterSpec = {
   subtitle: 'The supernatural mystery anime returns after 12 episodes',
   animeTitle: 'Thunder 3',
   imageUrl: 'https://93.184.216.34/key-visual.png',
+  focus: { x: 0.74, y: 0.57, zoom: 1.4 },
   imageCredit: 'Official website',
   caption: 'Thunder 3 is getting a second season in 2027. Source: MyAnimeList',
   hashtags: ['Thunder3', '#anime', '#Season2'],

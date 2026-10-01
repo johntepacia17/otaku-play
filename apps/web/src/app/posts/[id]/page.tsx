@@ -78,7 +78,15 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             hashtags: post.hashtags.join(' '),
             imageUrl: post.imageUrl ?? '',
             imageCredit: post.imageCredit ?? '',
+            focusX: String(post.focusX),
+            focusY: String(post.focusY),
+            zoom: String(post.zoom),
           }}
+          imageSize={
+            post.imageWidth && post.imageHeight
+              ? { width: post.imageWidth, height: post.imageHeight }
+              : null
+          }
         />
 
         {run ? (

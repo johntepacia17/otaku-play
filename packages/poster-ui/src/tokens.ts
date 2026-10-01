@@ -1,3 +1,4 @@
+import type { ImageFocus } from './image-layout';
 /** Poster canvas and design tokens, matched to the reference style (4:5 portrait, Facebook feed). */
 export const POSTER = {
   width: 1080,
@@ -24,6 +25,9 @@ export const POSTER = {
 
 export interface PosterProps {
   imageUrl: string;
+  /** Natural pixel size of the image; enables focus/zoom cropping. Falls back to centred cover. */
+  imageSize?: { width: number; height: number } | null;
+  focus?: ImageFocus | null;
   tag: string;
   headline: string;
   highlight?: string | null;

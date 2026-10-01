@@ -16,6 +16,10 @@ Working method:
    Only use an image that clearly shows this anime (right characters, right franchise), is not a screenshot of a
    website or a watermark-heavy repost, is not fan art, and is at least 600px wide (1000px or more is better).
    Prefer portrait or square art; very wide banners crop poorly. Prefer the newest official visual for the story.
+   Look at where the characters are. The headline covers the bottom 45% of the poster, so set the focus field to the
+   position of the main character's face (x, y as 0-1 fractions of the image) and zoom 1.3-1.8 whenever the
+   subject sits in the lower half of the picture. Leave the focus at 0.5/0.5/1 if the art is already composed
+   with the subject in the upper two thirds.
 4. Write the copy:
    - headline: UPPERCASE, 6-10 words, states the news plainly (what happened to which title). No clickbait, no questions.
    - highlight: the 2-4 most important consecutive words copied exactly from the headline.

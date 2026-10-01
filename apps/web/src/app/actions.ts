@@ -11,6 +11,12 @@ import { getCanva } from '@/lib/canva';
 import { db } from '@/lib/services';
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
+/** Reads a numeric form field, clamped; empty or invalid input yields the fallback (not 0). */
+const numberField = (form: FormData, key: string, min: number, max: number, fallback: number) => {
+  const raw = text(form, key);
+  const value = raw === '' ? Number.NaN : Number(raw);
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+};
 
 export async function loginAction(_prev: { error?: string } | undefined, form: FormData) {
   const ok = await verifyCredentials(text(form, 'email'), String(form.get('password') ?? ''));
@@ -71,6 +77,9 @@ function readEdits(form: FormData) {
     hashtags: text(form, 'hashtags').split(/\s+/).filter(Boolean),
     imageUrl: text(form, 'imageUrl'),
     imageCredit: text(form, 'imageCredit'),
+    focusX: numberField(form, 'focusX', 0, 1, 0.5),
+    focusY: numberField(form, 'focusY', 0, 1, 0.5),
+    zoom: numberField(form, 'zoom', 1, 2.5, 1),
   };
 }
 

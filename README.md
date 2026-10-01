@@ -57,7 +57,10 @@ npm run dev                     # web on http://localhost:3000 + worker
 > If you already have Docker, `docker compose up postgres` works too (set `DATABASE_URL` accordingly).
 
 Useful commands: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format`.
-`npx tsx --env-file=.env scripts/seed-sample-post.ts` seeds a ready-to-review post without calling the AI.
+**No Anthropic key yet?** Make a poster by hand with the same validation the agent uses: write a spec like
+[scripts/examples/witch-on-the-holy-night.json](scripts/examples/witch-on-the-holy-night.json), then run
+`npx tsx --env-file=.env scripts/create-post.ts <mal-news-url> <spec.json>` (needs `db:dev` and `dev:web` running).
+The poster lands in the dashboard ready for review. `focus` in the spec (x, y, zoom) crops the art so faces stay above the headline.
 
 ### Environment variables
 

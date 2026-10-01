@@ -24,7 +24,8 @@ export default async function RenderPage({
 
   // Inline the image so the screenshot never depends on a remote host being reachable or hotlink-friendly.
   await assertPublicUrl(post.imageUrl);
-  const imageUrl = toDataUrl(await fetchImage(post.imageUrl));
+  const image = await fetchImage(post.imageUrl);
+  const imageUrl = toDataUrl(image);
   const brand = await getSettings(db());
 
   return (
@@ -32,6 +33,8 @@ export default async function RenderPage({
       <style>{'html,body{margin:0;padding:0;background:#000}'}</style>
       <Poster
         imageUrl={imageUrl}
+        imageSize={{ width: image.width, height: image.height }}
+        focus={{ x: post.focusX, y: post.focusY, zoom: post.zoom }}
         tag={post.tag}
         headline={post.headline}
         highlight={post.highlight}

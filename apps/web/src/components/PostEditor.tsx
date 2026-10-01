@@ -22,7 +22,13 @@ export interface PostEditorProps {
     hashtags: string;
     imageUrl: string;
     imageCredit: string;
+    /** Focus/zoom are kept as strings because they come from range inputs. */
+    focusX: string;
+    focusY: string;
+    zoom: string;
   };
+  /** Pixel size of the saved image, when known. */
+  imageSize: { width: number; height: number } | null;
   candidates: {
     id: string;
     url: string;
@@ -45,6 +51,14 @@ export function PostEditor(props: PostEditorProps) {
     (key: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setF((prev) => ({ ...prev, [key]: e.target.value }));
 
+  const candidate = props.candidates.find((c) => c.url === f.imageUrl);
+  const imageSize =
+    candidate?.width && candidate.height
+      ? { width: candidate.width, height: candidate.height }
+      : f.imageUrl === props.initial.imageUrl
+        ? props.imageSize
+        : null;
+
   const busy = ['GENERATING', 'PUBLISHING', 'APPROVED'].includes(props.status);
   const dirty = JSON.stringify(f) !== JSON.stringify(props.initial);
   const canApprove = props.status === 'READY' && props.hasPoster && !dirty;
@@ -62,6 +76,8 @@ export function PostEditor(props: PostEditorProps) {
             <div style={{ transform: `scale(${SCALE})`, transformOrigin: 'top left' }}>
               <Poster
                 imageUrl={f.imageUrl}
+                imageSize={imageSize}
+                focus={{ x: Number(f.focusX), y: Number(f.focusY), zoom: Number(f.zoom) }}
                 tag={f.tag || 'NEWS'}
                 headline={f.headline.toUpperCase()}
                 highlight={f.highlight.toUpperCase()}
@@ -150,6 +166,43 @@ export function PostEditor(props: PostEditorProps) {
         <Field label="Background image URL">
           <input name="imageUrl" value={f.imageUrl} onChange={set('imageUrl')} className="input" />
         </Field>
+        <fieldset className="space-y-2 rounded border border-[var(--border)] p-3">
+          <legend className="px-1 text-sm text-zinc-400">
+            Image framing (keep faces above the headline)
+          </legend>
+          {!imageSize ? (
+            <p className="text-xs text-amber-300">
+              Framing needs a known image size; this image will be centred.
+            </p>
+          ) : null}
+          <Slider
+            label="Subject left ↔ right"
+            name="focusX"
+            value={f.focusX}
+            min={0}
+            max={1}
+            step={0.01}
+            onChange={set('focusX')}
+          />
+          <Slider
+            label="Subject top ↔ bottom"
+            name="focusY"
+            value={f.focusY}
+            min={0}
+            max={1}
+            step={0.01}
+            onChange={set('focusY')}
+          />
+          <Slider
+            label="Zoom"
+            name="zoom"
+            value={f.zoom}
+            min={1}
+            max={2.5}
+            step={0.05}
+            onChange={set('zoom')}
+          />
+        </fieldset>
         {props.candidates.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {props.candidates.map((c) => (
@@ -227,6 +280,41 @@ function Field({
     <label className={`block text-sm ${className}`}>
       <span className="mb-1 block text-zinc-400">{label}</span>
       {children}
+    </label>
+  );
+}
+
+function Slider({
+  label,
+  name,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+}) {
+  return (
+    <label className="flex items-center gap-3 text-sm">
+      <span className="w-44 shrink-0 text-zinc-400">{label}</span>
+      <input
+        type="range"
+        name={name}
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        onChange={onChange}
+        className="flex-1 accent-[var(--accent)]"
+      />
+      <span className="w-10 text-right tabular-nums text-zinc-300">{Number(value).toFixed(2)}</span>
     </label>
   );
 }

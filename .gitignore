@@ -14,3 +14,4 @@ pg.log
 packages/db/src/generated/
 apps/web/AGENTS.md
 apps/web/CLAUDE.md
+samples/

@@ -25,6 +25,30 @@ export const posterSpecSchema = z.object({
     .describe(
       'URL of a background image you inspected with inspect_image and judged to match the anime.',
     ),
+  focus: z
+    .object({
+      x: z
+        .number()
+        .min(0)
+        .max(1)
+        .describe('Horizontal position of the main subject (0 = left edge, 1 = right edge).'),
+      y: z
+        .number()
+        .min(0)
+        .max(1)
+        .describe("Vertical position of the main subject's face or centre (0 = top, 1 = bottom)."),
+      zoom: z
+        .number()
+        .min(1)
+        .max(2.5)
+        .describe('1 = show the whole image; 1.3-1.8 crops in on the subject.'),
+    })
+    .default({ x: 0.5, y: 0.5, zoom: 1 })
+    .describe(
+      'Where the main subject is, so the poster can crop the art to keep it above the headline. ' +
+        'The bottom 45% of the poster is covered by the headline, so if the subject sits in the lower half ' +
+        'of the image, set its face position here and zoom in.',
+    ),
   imageCredit: z
     .string()
     .describe('Where the image came from, e.g. "AniList", "Official website".'),

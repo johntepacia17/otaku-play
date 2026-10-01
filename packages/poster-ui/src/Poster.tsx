@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { fitFontSize, segmentHeadline } from './headline';
+import { DEFAULT_FOCUS, computeImageBox } from './image-layout';
 import { POSTER, type PosterProps } from './tokens';
 
 const { headline: H, colors: C } = POSTER;
@@ -12,6 +13,8 @@ const { headline: H, colors: C } = POSTER;
  */
 export function Poster({
   imageUrl,
+  imageSize,
+  focus,
   tag,
   headline,
   highlight,
@@ -52,13 +55,15 @@ export function Poster({
       <img
         src={imageUrl}
         alt=""
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-        }}
+        style={
+          imageSize
+            ? {
+                position: 'absolute',
+                maxWidth: 'none',
+                ...computeImageBox(imageSize, POSTER, focus ?? DEFAULT_FOCUS),
+              }
+            : { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }
+        }
       />
       <div
         style={{
@@ -105,6 +110,7 @@ export function Poster({
             lineHeight: H.lineHeight,
             fontWeight: H.weight,
             textTransform: 'uppercase',
+            textWrap: 'balance',
           }}
         >
           {segments.map((s, i) => (
@@ -115,7 +121,15 @@ export function Poster({
         </h1>
 
         {subtitle ? (
-          <p style={{ margin: '28px 0 0', fontSize: 32, fontWeight: 600, color: C.muted }}>
+          <p
+            style={{
+              margin: '28px 0 0',
+              fontSize: 32,
+              fontWeight: 600,
+              color: C.muted,
+              textWrap: 'balance',
+            }}
+          >
             {subtitle}
           </p>
         ) : null}
