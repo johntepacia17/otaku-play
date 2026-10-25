@@ -19,9 +19,20 @@ enum PostStatus {
   READY
   APPROVED
   PUBLISHING
+  SCHEDULED
   PUBLISHED
   FAILED
   REJECTED
+}
+
+enum PosterTemplate {
+  NEWS
+  RANKING
+  RECOMMENDATION
+  ANNIVERSARY
+  CURATED_LIST
+  UPCOMING
+  MEME
 }
 
 enum ImageSource {
@@ -52,9 +63,25 @@ model NewsItem {
 
 model Post {
   id             String           @id @default(cuid())
-  newsItemId     String
-  newsItem       NewsItem         @relation(fields: [newsItemId], references: [id], onDelete: Cascade)
-  status         PostStatus       @default(GENERATING)
+  /// Null for posts that do not come from a MAL news story (season rankings, recommendations).
+  newsItemId     String?
+  newsItem       NewsItem?        @relation(fields: [newsItemId], references: [id], onDelete: Cascade)
+  template       PosterTemplate   @default(NEWS)
+  /// RANKING template data (season params + ranked items); validated by rankingSchema in core.
+  ranking        Json?
+  /// RECOMMENDATION template data (liked + picked anime, votes, summary); validated by recommendationSchema in core.
+  recommendation Json?
+  /// ANNIVERSARY template data (the anime, the day it is posted for, its premiere date, summary); validated by anniversarySchema in core.
+  anniversary    Json?
+  /// CURATED_LIST template data (the hand-picked anime, intro); validated by curatedListSchema in core.
+  curatedList    Json?
+  /// UPCOMING template data (the picked anime of a coming season with premiere dates); validated by upcomingSchema in core.
+  upcoming       Json?
+  /// MEME template data (the reposted Reddit meme and its original poster); validated by memeSchema in core.
+  meme           Json?
+  /// How many images the poster set has: 1 for every template except CURATED_LIST and UPCOMING (cover + list pages).
+  posterPages    Int              @default(1)
+  status        PostStatus       @default(GENERATING)
   tag            String           @default("NEWS")
   headline       String?
   highlight      String?
@@ -73,6 +100,8 @@ model Post {
   fbPostId       String?
   canvaDesignUrl String?
   error          String?
+  /// When Facebook will publish it; set while SCHEDULED (Facebook holds the schedule).
+  scheduledFor   DateTime?
   publishedAt    DateTime?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt

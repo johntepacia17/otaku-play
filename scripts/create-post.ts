@@ -51,36 +51,46 @@ if (!news.bodyText) {
   });
 }
 
-const post = await db.post.create({
-  data: {
-    newsItemId: news.id,
-    status: 'GENERATING',
-    tag: spec.tag,
-    headline: spec.headline,
-    highlight: spec.highlight,
-    subtitle: spec.subtitle,
-    caption: spec.caption,
-    hashtags: spec.hashtags,
-    imageUrl: spec.imageUrl,
-    imageCredit: spec.imageCredit,
-    imageWidth: image.width,
-    imageHeight: image.height,
-    focusX: spec.focus.x,
-    focusY: spec.focus.y,
-    zoom: spec.focus.zoom,
-    candidates: {
-      create: [
-        {
-          url: spec.imageUrl,
-          source: 'MAL_ARTICLE',
-          width: image.width,
-          height: image.height,
-          selected: true,
-        },
-      ],
-    },
-  },
+const fields = {
+  status: 'GENERATING' as const,
+  error: null,
+  tag: spec.tag,
+  headline: spec.headline,
+  highlight: spec.highlight,
+  subtitle: spec.subtitle,
+  caption: spec.caption,
+  hashtags: spec.hashtags,
+  imageUrl: spec.imageUrl,
+  imageCredit: spec.imageCredit,
+  imageWidth: image.width,
+  imageHeight: image.height,
+  focusX: spec.focus.x,
+  focusY: spec.focus.y,
+  zoom: spec.focus.zoom,
+};
+const candidate = {
+  url: spec.imageUrl,
+  source: 'MAL_ARTICLE' as const,
+  width: image.width,
+  height: image.height,
+  selected: true,
+};
+
+// A story already queued from the dashboard (or failed for lack of an API key) has an empty placeholder
+// draft: fill that one in instead of leaving a second, duplicate draft behind.
+const placeholder = await db.post.findFirst({
+  where: { newsItemId: news.id, headline: null, status: { in: ['GENERATING', 'FAILED'] } },
+  orderBy: { createdAt: 'desc' },
 });
+const post = placeholder
+  ? await db.post.update({
+      where: { id: placeholder.id },
+      data: { ...fields, candidates: { deleteMany: {}, create: [candidate] } },
+    })
+  : await db.post.create({
+      data: { newsItemId: news.id, ...fields, candidates: { create: [candidate] } },
+    });
+if (placeholder) console.log(`filled the queued draft ${post.id}`);
 
 const renderer = new PosterRenderer({
   appUrl: env.APP_URL,

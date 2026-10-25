@@ -13,7 +13,13 @@
     "./storage": "./src/storage/index.ts",
     "./settings": "./src/settings.ts",
     "./queue": "./src/queue/index.ts",
-    "./posts": "./src/posts/index.ts"
+    "./posts": "./src/posts/index.ts",
+    "./rankings": "./src/rankings/index.ts",
+    "./upcoming": "./src/upcoming/index.ts",
+    "./recommendations": "./src/recommendations/index.ts",
+    "./anniversaries": "./src/anniversaries/index.ts",
+    "./curated-lists": "./src/curated-lists/index.ts",
+    "./memes": "./src/memes/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

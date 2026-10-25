@@ -36,6 +36,7 @@ export default async function NewsPage() {
                 <img
                   src={item.thumbnailUrl}
                   alt=""
+                  referrerPolicy="no-referrer"
                   className="h-24 w-24 shrink-0 rounded object-cover"
                 />
               ) : (

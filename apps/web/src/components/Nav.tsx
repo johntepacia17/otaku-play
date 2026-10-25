@@ -3,6 +3,10 @@ import { logoutAction } from '@/app/actions';
 
 const links = [
   { href: '/news', label: 'News' },
+  { href: '/rankings', label: 'Rankings' },
+  { href: '/recommendations', label: 'Recs' },
+  { href: '/anniversaries', label: 'On This Day' },
+  { href: '/lists', label: 'Lists' },
   { href: '/posts', label: 'Posts' },
   { href: '/settings', label: 'Settings' },
 ];

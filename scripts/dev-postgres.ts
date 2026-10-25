@@ -12,6 +12,8 @@ const pg = new EmbeddedPostgres({
   password: 'otakuplay',
   port: 5432,
   persistent: true,
+  // Without this, initdb on Windows picks the system code page (e.g. WIN1252) and rejects "☆", Japanese text, etc.
+  initdbFlags: ['--encoding=UTF8', '--locale=C'],
 });
 
 if (!existsSync(`${dataDir}/PG_VERSION`)) await pg.initialise();

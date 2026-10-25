@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { fitFontSize, segmentHeadline } from './headline';
 import { DEFAULT_FOCUS, computeImageBox } from './image-layout';
+import { Masthead } from './Masthead';
 import { POSTER, type PosterProps } from './tokens';
 
 const { headline: H, colors: C } = POSTER;
@@ -55,6 +56,8 @@ export function Poster({
       <img
         src={imageUrl}
         alt=""
+        // Some image hosts (e.g. Fandom's CDN) 404 hotlinked requests that carry a localhost Referer.
+        referrerPolicy="no-referrer"
         style={
           imageSize
             ? {
@@ -65,6 +68,17 @@ export function Poster({
             : { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }
         }
       />
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 0,
+          height: `${POSTER.topGradientCoverage * 100}%`,
+          background: 'linear-gradient(to bottom, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0) 100%)',
+        }}
+      />
+      <Masthead brandName={brandName} brandHandle={brandHandle} />
       <div
         style={{
           position: 'absolute',
@@ -81,17 +95,19 @@ export function Poster({
           position: 'absolute',
           left: POSTER.padding,
           right: POSTER.padding,
-          bottom: 56,
+          bottom: POSTER.storyBottom,
           display: 'flex',
           flexDirection: 'column',
-          alignItems: 'center',
-          textAlign: 'center',
+          alignItems: 'flex-start',
+          textAlign: 'left',
+          borderLeft: `${POSTER.accentBar.width}px solid ${C.highlight}`,
+          paddingLeft: POSTER.accentBar.gap,
         }}
       >
         <span
           style={{
             background: C.pillBg,
-            padding: '8px 44px',
+            padding: '6px 24px',
             fontSize: 30,
             fontWeight: 700,
             letterSpacing: 1,
@@ -104,7 +120,7 @@ export function Poster({
         <h1
           ref={headlineRef}
           style={{
-            margin: '28px 0 0',
+            margin: '24px 0 0',
             width: '100%',
             fontSize,
             lineHeight: H.lineHeight,
@@ -123,7 +139,7 @@ export function Poster({
         {subtitle ? (
           <p
             style={{
-              margin: '28px 0 0',
+              margin: '24px 0 0',
               fontSize: 32,
               fontWeight: 600,
               color: C.muted,
@@ -133,11 +149,6 @@ export function Poster({
             {subtitle}
           </p>
         ) : null}
-
-        <div style={{ width: '100%', height: 2, background: C.divider, margin: '44px 0 28px' }} />
-        <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: 0.5 }}>
-          {brandName} <span style={{ opacity: 0.7 }}>•</span> {brandHandle}
-        </div>
       </div>
     </div>
   );

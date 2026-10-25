@@ -5,6 +5,13 @@ export const QUEUES = {
   generate: 'post-generate',
   render: 'post-render',
   publish: 'post-publish',
+  postsSettle: 'posts-settle',
+  rankingBuild: 'ranking-build',
+  recommendationBuild: 'recommendation-build',
+  anniversaryBuild: 'anniversary-build',
+  curatedListBuild: 'curated-list-build',
+  upcomingBuild: 'upcoming-build',
+  weeklyRankings: 'weekly-rankings',
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -14,6 +21,13 @@ export interface JobPayloads {
   [QUEUES.generate]: { newsItemId: string };
   [QUEUES.render]: { postId: string };
   [QUEUES.publish]: { postId: string };
+  [QUEUES.postsSettle]: Record<string, never>;
+  [QUEUES.rankingBuild]: { postId: string };
+  [QUEUES.recommendationBuild]: { postId: string };
+  [QUEUES.anniversaryBuild]: { postId: string };
+  [QUEUES.curatedListBuild]: { postId: string };
+  [QUEUES.upcomingBuild]: { postId: string };
+  [QUEUES.weeklyRankings]: Record<string, never>;
 }
 
 /** What producers (the web app) need; keeps them independent of pg-boss. */
@@ -27,6 +41,46 @@ const QUEUE_OPTIONS = {
   [QUEUES.generate]: { retryLimit: 1, retryDelay: 20, retryBackoff: true, expireInSeconds: 900 },
   [QUEUES.render]: { retryLimit: 2, retryDelay: 10, retryBackoff: true, expireInSeconds: 180 },
   [QUEUES.publish]: { retryLimit: 0, expireInSeconds: 180 },
+  // Marks scheduled posts as published once their time has passed; cheap and safe to repeat.
+  [QUEUES.postsSettle]: { retryLimit: 1, retryDelay: 30, expireInSeconds: 120 },
+  // Loads a whole season from Jikan/MAL (several paged requests) and renders; Jikan 5xx are common.
+  [QUEUES.rankingBuild]: {
+    retryLimit: 2,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 600,
+  },
+  // Makes this week's ranking drafts (with and without sequels) and builds them; the no-sequels variant
+  // looks up each candidate's relations one by one. Rebuilds a draft that failed, skips finished ones.
+  [QUEUES.weeklyRankings]: { retryLimit: 1, retryDelay: 300, expireInSeconds: 1800 },
+  // Same season load as a ranking, then a render.
+  [QUEUES.upcomingBuild]: {
+    retryLimit: 2,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 600,
+  },
+  // A handful of Jikan requests (recommendations + both anime) and a render; Jikan 5xx are common.
+  [QUEUES.recommendationBuild]: {
+    retryLimit: 2,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 300,
+  },
+  // One MyAnimeList lookup, one AniList lookup and a render; Jikan 5xx are common.
+  [QUEUES.anniversaryBuild]: {
+    retryLimit: 2,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 300,
+  },
+  // Up to 20 MyAnimeList lookups one after another, then a render of the cover and every list page.
+  [QUEUES.curatedListBuild]: {
+    retryLimit: 2,
+    retryDelay: 30,
+    retryBackoff: true,
+    expireInSeconds: 900,
+  },
 } as const;
 
 export async function startBoss(

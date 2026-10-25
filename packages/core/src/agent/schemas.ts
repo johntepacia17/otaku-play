@@ -16,7 +16,7 @@ export const posterSpecSchema = z.object({
     .string()
     .min(2)
     .describe(
-      'Exact contiguous phrase copied from the headline that is rendered in gold (2-4 words).',
+      'Exact contiguous phrase copied from the headline that is rendered in blue (2-4 words).',
     ),
   subtitle: z.string().max(100).describe('One supporting line, 14 words or fewer.'),
   animeTitle: z.string().describe('Main anime/manga title the story is about.'),
@@ -45,9 +45,9 @@ export const posterSpecSchema = z.object({
     })
     .default({ x: 0.5, y: 0.5, zoom: 1 })
     .describe(
-      'Where the main subject is, so the poster can crop the art to keep it above the headline. ' +
-        'The bottom 45% of the poster is covered by the headline, so if the subject sits in the lower half ' +
-        'of the image, set its face position here and zoom in.',
+      'Where the main subject is, so the poster can crop the art to keep it between the brand bar and the headline. ' +
+        'The top 10% holds the brand bar and the bottom 45% is covered by the headline, so if the subject sits in ' +
+        'the lower half of the image, set its face position here and zoom in.',
     ),
   imageCredit: z
     .string()

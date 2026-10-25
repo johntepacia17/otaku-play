@@ -1,10 +1,18 @@
 import * as cheerio from 'cheerio';
 import { ScrapeError } from '../config/errors';
-import { collapseWhitespace } from './html';
+import { collapseWhitespace, toDbSafeText } from './html';
 import { USER_AGENT } from './rss-client';
 import type { ArticleDetails, RelatedEntry } from './types';
 
 const MAL_ID_URL = /myanimelist\.net\/(anime|manga)\/(\d+)/;
+
+function encodeUrl(href: string): string {
+  try {
+    return new URL(href).toString();
+  } catch {
+    return toDbSafeText(href);
+  }
+}
 
 export function parseArticle(html: string): ArticleDetails {
   const $ = cheerio.load(html);
@@ -21,7 +29,9 @@ export function parseArticle(html: string): ArticleDetails {
 
   content.find('script, style, img').remove();
   content.find('br').replaceWith('\n');
-  const bodyText = content.text().split('\n').map(collapseWhitespace).filter(Boolean).join('\n');
+  const bodyText = toDbSafeText(
+    content.text().split('\n').map(collapseWhitespace).filter(Boolean).join('\n'),
+  );
 
   const related: RelatedEntry[] = [];
   $('.news-related-database a').each((_, el) => {
@@ -31,8 +41,9 @@ export function parseArticle(html: string): ArticleDetails {
     related.push({
       type: match[1] as 'anime' | 'manga',
       malId: Number(match[2]),
-      title: collapseWhitespace($(el).text()),
-      url: href,
+      title: toDbSafeText(collapseWhitespace($(el).text())),
+      // MAL slugs can contain symbols like "☆"; percent-encode them so the link stays valid and storable.
+      url: encodeUrl(href),
     });
   });
 

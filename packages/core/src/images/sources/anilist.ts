@@ -87,4 +87,113 @@ export class AniListClient {
       bannerUrl: media.bannerImage,
     };
   }
+
+  /**
+   * Anime that premiered on a calendar day in any year, most popular first. Entries without a MAL id or a
+   * complete start date are dropped (the poster needs both). AniList can be a day off for premieres near
+   * midnight in Japan, so the caller confirms the date against MyAnimeList before posting.
+   */
+  async premieredOn(month: number, day: number, limit = 30): Promise<PremiereCandidate[]> {
+    if (
+      !Number.isInteger(month) ||
+      month < 1 ||
+      month > 12 ||
+      !Number.isInteger(day) ||
+      day < 1 ||
+      day > 31
+    ) {
+      throw new AppError(`Not a calendar day: ${month}/${day}`);
+    }
+    const two = (n: number) => String(n).padStart(2, '0');
+    const res = await this.fetchImpl(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        query: PREMIERED_QUERY,
+        variables: { pattern: `%${two(month)}${two(day)}`, perPage: limit },
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) throw new AppError(`AniList responded ${res.status}`);
+
+    const parsed = premieredSchema.safeParse(await res.json());
+    if (!parsed.success) throw new AppError('Unexpected AniList response shape', parsed.error);
+
+    const candidates: PremiereCandidate[] = [];
+    for (const media of parsed.data.data.Page.media) {
+      const { year, month: m, day: d } = media.startDate;
+      if (!media.idMal || !year || !m || !d) continue;
+      candidates.push({
+        anilistId: media.id,
+        malId: media.idMal,
+        title: media.title.romaji ?? media.title.english ?? 'Unknown',
+        titleEnglish: media.title.english?.trim() || null,
+        format: media.format,
+        episodes: media.episodes,
+        popularity: media.popularity ?? 0,
+        startDate: { year, month: m, day: d },
+        coverUrl: media.coverImage.extraLarge ?? media.coverImage.large,
+        bannerUrl: media.bannerImage,
+      });
+    }
+    return candidates;
+  }
+}
+
+const PREMIERED_QUERY = `
+query ($pattern: String, $perPage: Int) {
+  Page(perPage: $perPage) {
+    media(type: ANIME, startDate_like: $pattern, sort: POPULARITY_DESC, isAdult: false, format_in: [TV, TV_SHORT, MOVIE, ONA, OVA]) {
+      id
+      idMal
+      title { romaji english }
+      format
+      episodes
+      popularity
+      startDate { year month day }
+      coverImage { extraLarge large }
+      bannerImage
+    }
+  }
+}`;
+
+const premieredSchema = z.object({
+  data: z.object({
+    Page: z.object({
+      media: z.array(
+        z.object({
+          id: z.number(),
+          idMal: z.number().nullable(),
+          title: z.object({ romaji: z.string().nullable(), english: z.string().nullable() }),
+          format: z.string().nullable(),
+          episodes: z.number().nullable(),
+          popularity: z.number().nullable(),
+          startDate: z.object({
+            year: z.number().nullable(),
+            month: z.number().nullable(),
+            day: z.number().nullable(),
+          }),
+          coverImage: z.object({ extraLarge: z.string().nullable(), large: z.string().nullable() }),
+          bannerImage: z.string().nullable(),
+        }),
+      ),
+    }),
+  }),
+});
+
+/** One anime that premiered on the day being looked up, as reported by AniList. */
+export interface PremiereCandidate {
+  anilistId: number;
+  malId: number;
+  /** Romaji title (MyAnimeList's main title). */
+  title: string;
+  titleEnglish: string | null;
+  /** AniList format: TV, TV_SHORT, MOVIE, ONA, OVA. */
+  format: string | null;
+  episodes: number | null;
+  popularity: number;
+  startDate: { year: number; month: number; day: number };
+  /** Sharp portrait cover (AniList's extraLarge, often 460x650). */
+  coverUrl: string | null;
+  bannerUrl: string | null;
 }

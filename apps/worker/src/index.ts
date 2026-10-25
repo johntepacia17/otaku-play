@@ -1,4 +1,5 @@
 import { QUEUES, startBoss, type JobPayloads, type QueueName } from '@otakuplay/core/queue';
+import { runWeeklyRankings } from '@otakuplay/core/rankings';
 import { buildContainer } from './container';
 
 const c = buildContainer();
@@ -33,6 +34,34 @@ await register(QUEUES.generate, ({ newsItemId }) => generateFor(newsItemId), {
 });
 await register(QUEUES.render, ({ postId }) => c.posts.render(postId), { localConcurrency: 1 });
 await register(QUEUES.publish, ({ postId }) => c.posts.publish(postId), { localConcurrency: 1 });
+await register(QUEUES.postsSettle, async () => {
+  await c.posts.settleScheduled();
+});
+await register(QUEUES.rankingBuild, ({ postId }) => c.rankings.build(postId), {
+  localConcurrency: 1,
+});
+await register(
+  QUEUES.weeklyRankings,
+  async () => {
+    await runWeeklyRankings(
+      { db: c.db, rankings: c.rankings, log: c.log },
+      { withoutSequels: c.env.WEEKLY_RANKING_NO_SEQUELS },
+    );
+  },
+  { localConcurrency: 1 },
+);
+await register(QUEUES.upcomingBuild, ({ postId }) => c.upcoming.build(postId), {
+  localConcurrency: 1,
+});
+await register(QUEUES.recommendationBuild, ({ postId }) => c.recommendations.build(postId), {
+  localConcurrency: 1,
+});
+await register(QUEUES.anniversaryBuild, ({ postId }) => c.anniversaries.build(postId), {
+  localConcurrency: 1,
+});
+await register(QUEUES.curatedListBuild, ({ postId }) => c.curatedLists.build(postId), {
+  localConcurrency: 1,
+});
 
 /** Generate jobs carry the news item id; the draft Post row is created here if the web app has not. */
 async function generateFor(newsItemId: string) {
@@ -45,6 +74,12 @@ async function generateFor(newsItemId: string) {
 }
 
 await boss.schedule(QUEUES.ingest, c.env.INGEST_CRON, {});
+await boss.schedule(QUEUES.postsSettle, '*/5 * * * *', {});
+if (c.env.WEEKLY_RANKING_CRON.trim()) {
+  await boss.schedule(QUEUES.weeklyRankings, c.env.WEEKLY_RANKING_CRON, {});
+} else {
+  await boss.unschedule(QUEUES.weeklyRankings);
+}
 await boss.send(QUEUES.ingest, {}); // fetch once on startup
 c.log.info({ cron: c.env.INGEST_CRON, dryRun: c.env.FB_DRY_RUN }, 'worker ready');
 

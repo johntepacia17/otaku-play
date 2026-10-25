@@ -1,6 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 import { ScrapeError } from '../config/errors';
-import { collapseWhitespace, decodeEntities } from './html';
+import { collapseWhitespace, decodeEntities, toDbSafeText } from './html';
 import type { FeedItem } from './types';
 
 export const MAL_NEWS_FEED_URL = 'https://myanimelist.net/rss/news.xml';
@@ -43,9 +43,9 @@ export function parseFeed(xml: string): FeedItem[] {
     return [
       {
         guid: cleanUrl(guidRaw ?? link),
-        title: collapseWhitespace(decodeEntities(item.title)),
+        title: toDbSafeText(collapseWhitespace(decodeEntities(item.title))),
         link: cleanUrl(link),
-        summary: collapseWhitespace(decodeEntities(item.description ?? '')),
+        summary: toDbSafeText(collapseWhitespace(decodeEntities(item.description ?? ''))),
         thumbnailUrl,
         publishedAt: new Date(item.pubDate),
       },
