@@ -1,6 +1,6 @@
 import { parseAnniversary } from '@otakuplay/core/anniversaries';
 import { parseCuratedList } from '@otakuplay/core/curated-lists';
-import { memeLabel, memeSchema } from '@otakuplay/core/memes';
+import { memeLabel, memeSchema, parseSceneMeme } from '@otakuplay/core/memes';
 import { parseRanking, seasonLabel } from '@otakuplay/core/rankings';
 import { rankingPosterExtras } from '@/lib/ranking-poster';
 import { parseRecommendation, type AnimeCard } from '@otakuplay/core/recommendations';
@@ -66,36 +66,47 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const curated = post.template === 'CURATED_LIST' ? parseCuratedList(post.curatedList) : null;
   const upcoming = post.template === 'UPCOMING' ? parseUpcoming(post.upcoming) : null;
   const meme = post.template === 'MEME' ? memeSchema.safeParse(post.meme) : null;
+  const scene = post.template === 'MEME' ? parseSceneMeme(post.meme) : null;
   const heading = meme?.success
     ? { href: meme.data.permalink, label: `Meme · ${memeLabel(meme.data)}` }
-    : post.newsItem
-      ? { href: post.newsItem.link, label: post.newsItem.title }
-      : ranking
-        ? {
-            href: `https://myanimelist.net/anime/season/${ranking.year}/${ranking.season}`,
-            label:
-              ranking.kind === 'weekly'
-                ? `Weekly ranking · Week ${ranking.week ?? 1} · ${seasonLabel(ranking)}${ranking.excludeSequels ? ' · No sequels' : ''}`
-                : `Season ranking · ${seasonLabel(ranking)}`,
-          }
-        : upcoming
+    : scene
+      ? {
+          href: scene.malId
+            ? `https://myanimelist.net/anime/${scene.malId}`
+            : `https://myanimelist.net/anime.php?q=${encodeURIComponent(scene.animeTitle)}`,
+          label: `Scene meme · ${scene.animeTitle}`,
+        }
+      : post.newsItem
+        ? { href: post.newsItem.link, label: post.newsItem.title }
+        : ranking
           ? {
-              href: `https://myanimelist.net/anime/season/${upcoming.year}/${upcoming.season}`,
-              label: `Upcoming season · ${seasonLabel(upcoming)}`,
+              href: `https://myanimelist.net/anime/season/${ranking.year}/${ranking.season}`,
+              label:
+                ranking.kind === 'weekly'
+                  ? `Weekly ranking · Week ${ranking.week ?? 1} · ${seasonLabel(ranking)}${ranking.excludeSequels ? ' · No sequels' : ''}`
+                  : `Season ranking · ${seasonLabel(ranking)}`,
             }
-          : recommended
+          : upcoming
             ? {
-                href: recommended.recUrl ?? recommended.pick.url,
-                label: `Recommendation · ${recommended.liked.displayTitle} → ${recommended.pick.displayTitle}`,
+                href: `https://myanimelist.net/anime/season/${upcoming.year}/${upcoming.season}`,
+                label: `Upcoming season · ${seasonLabel(upcoming)}`,
               }
-            : anniversaryReady
+            : recommended
               ? {
-                  href: anniversaryReady.anime.url,
-                  label: `On this day · ${anniversaryReady.anime.displayTitle} (${anniversaryReady.premiered.slice(0, 4)})`,
+                  href: recommended.recUrl ?? recommended.pick.url,
+                  label: `Recommendation · ${recommended.liked.displayTitle} → ${recommended.pick.displayTitle}`,
                 }
-              : curated && post.headline
-                ? { href: null, label: `List · ${post.headline} (${curated.malIds.length} titles)` }
-                : null;
+              : anniversaryReady
+                ? {
+                    href: anniversaryReady.anime.url,
+                    label: `On this day · ${anniversaryReady.anime.displayTitle} (${anniversaryReady.premiered.slice(0, 4)})`,
+                  }
+                : curated && post.headline
+                  ? {
+                      href: null,
+                      label: `List · ${post.headline} (${curated.malIds.length} titles)`,
+                    }
+                  : null;
 
   return (
     <>
@@ -200,6 +211,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                     malId: item.malId,
                     ...posterAnime(item),
                     bannerUrl: item.bannerUrl ?? null,
+                    artUrl: item.artUrl ?? null,
                   })),
                 }
               : null

@@ -7,7 +7,6 @@ import { DEFAULT_FOCUS, computeImageBox } from './image-layout';
 import { Masthead } from './Masthead';
 import { dateLabelSize } from './curated-list-layout';
 import { animeMetaLine, estimateTitleSize, formatScore } from './recommendation-layout';
-import { Cover } from './RecommendationPoster';
 import {
   CURATED_LIST,
   POSTER,
@@ -64,13 +63,16 @@ function Backdrop({
   heroImageSize,
   focus,
   gradient,
+  alwaysSharp = false,
 }: {
   heroImageUrl: string | null;
   heroImageSize?: { width: number; height: number } | null;
   focus?: { x: number; y: number; zoom: number } | null;
   gradient: string;
+  /** Show small art unblurred (upscaled) instead of blurring it. */
+  alwaysSharp?: boolean;
 }) {
-  const sharp = !!heroImageSize && heroImageSize.width >= SHARP_WIDTH;
+  const sharp = !!heroImageSize && (alwaysSharp || heroImageSize.width >= SHARP_WIDTH);
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       {heroImageUrl ? (
@@ -79,25 +81,36 @@ function Backdrop({
           alt=""
           referrerPolicy="no-referrer"
           style={
-            sharp
-              ? {
+            alwaysSharp && !heroImageSize
+              ? // Size not measured yet (the dashboard preview): plain cover-fit, still unblurred.
+                {
                   position: 'absolute',
-                  maxWidth: 'none',
-                  ...computeImageBox(
-                    heroImageSize!,
-                    { width: POSTER.width, height: POSTER.height },
-                    focus ?? DEFAULT_FOCUS,
-                  ),
-                }
-              : {
-                  position: 'absolute',
-                  inset: -80,
-                  width: 'calc(100% + 160px)',
-                  height: 'calc(100% + 160px)',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
                   maxWidth: 'none',
                   objectFit: 'cover',
-                  filter: 'blur(44px) brightness(0.72) saturate(1.5)',
+                  objectPosition: 'center 25%',
                 }
+              : sharp
+                ? {
+                    position: 'absolute',
+                    maxWidth: 'none',
+                    ...computeImageBox(
+                      heroImageSize!,
+                      { width: POSTER.width, height: POSTER.height },
+                      focus ?? DEFAULT_FOCUS,
+                    ),
+                  }
+                : {
+                    position: 'absolute',
+                    inset: -80,
+                    width: 'calc(100% + 160px)',
+                    height: 'calc(100% + 160px)',
+                    maxWidth: 'none',
+                    objectFit: 'cover',
+                    filter: 'blur(44px) brightness(0.72) saturate(1.5)',
+                  }
           }
         />
       ) : null}
@@ -107,8 +120,8 @@ function Backdrop({
 }
 
 /**
- * First image of a list post: the list title over the hero art, with a fan of the first covers and a
- * "swipe" hint. Same contract as <Poster/>: render at natural size for PNG export, scale in previews.
+ * First image of a list post: the list title over the hero art, over a random preview image from the
+ * list and a "swipe" hint. Same contract as <Poster/>: render at natural size for PNG export, scale in previews.
  */
 export function CuratedListCover({
   heroImageUrl,
@@ -117,7 +130,6 @@ export function CuratedListCover({
   tag,
   headline,
   highlight,
-  covers,
   total,
   brandName,
   brandHandle,
@@ -135,16 +147,14 @@ export function CuratedListCover({
     [headline, highlight],
   );
 
-  const fan = covers.slice(0, CL.cover.fan.maxCovers);
-  const mid = (fan.length - 1) / 2;
-
   return (
     <div style={root} data-poster-ready={ready ? 'true' : 'false'}>
       <Backdrop
         heroImageUrl={heroImageUrl}
         heroImageSize={heroImageSize}
         focus={focus}
-        gradient="linear-gradient(to bottom, rgba(7,9,15,0.5) 0%, rgba(7,9,15,0.2) 30%, rgba(7,9,15,0.6) 62%, rgba(7,9,15,0.94) 100%)"
+        alwaysSharp
+        gradient="linear-gradient(to bottom, rgba(7,9,15,0.5) 0%, rgba(7,9,15,0.1) 30%, rgba(7,9,15,0.62) 62%, rgba(7,9,15,0.94) 100%)"
       />
       <Masthead brandName={brandName} brandHandle={brandHandle} padding={CL.padding + 8} />
 
@@ -160,33 +170,8 @@ export function CuratedListCover({
           flexDirection: 'column',
         }}
       >
-        <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
-          {fan.map((url, index) => {
-            const offset = index - mid;
-            const { coverWidth, coverHeight, step, tilt, drop } = CL.cover.fan;
-            return (
-              <div
-                key={index}
-                style={{
-                  position: 'absolute',
-                  left: `calc(50% - ${coverWidth / 2}px + ${offset * coverWidth * step}px)`,
-                  top: `calc(50% - ${coverHeight / 2}px + ${Math.abs(offset) * drop}px)`,
-                  transform: `rotate(${offset * tilt}deg)`,
-                  zIndex: 10 - Math.round(Math.abs(offset) * 2),
-                }}
-              >
-                <Cover
-                  url={url}
-                  width={coverWidth}
-                  height={coverHeight}
-                  radius={8}
-                  border="3px solid rgba(255,255,255,0.85)"
-                  shadow="0 16px 40px rgba(0,0,0,0.6)"
-                />
-              </div>
-            );
-          })}
-        </div>
+        {/* Spare height above the headline: the background art shows through. */}
+        <div style={{ flex: 1, minHeight: 0 }} />
 
         <div style={{ flexShrink: 0 }}>
           <span
@@ -247,7 +232,11 @@ export function CuratedListCover({
  * blurred cover when there is none), a number strip, the title, year · episodes, genres and a big MAL
  * score. Row height is fixed, so every page of the set lines up; a short last page ends with a follow card.
  */
-export function CuratedListPage({
+export function CuratedListPage(props: CuratedListPageProps) {
+  return props.layout === 'rows' ? <RowsPage {...props} /> : <FullPage {...props} />;
+}
+
+function RowsPage({
   heroImageUrl,
   heroImageSize,
   focus,
@@ -362,6 +351,220 @@ export function CuratedListPage({
             brandHandle={brandHandle}
           />
         ) : null}
+      </div>
+
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: CL.footer.bottom,
+          textAlign: 'center',
+          fontSize: CL.footer.fontSize,
+          fontWeight: 600,
+          letterSpacing: 1.5,
+          color: C.muted,
+        }}
+      >
+        {brandHandle} · {position}/{pageCount}
+      </div>
+    </div>
+  );
+}
+
+const FULL = {
+  title: { minSize: 56, maxSize: 96, maxLines: 3, lineHeight: 1.04 },
+} as const;
+
+/**
+ * One anime fills the whole page: its art covers the full 1080x1350 with the list title and number up top
+ * and the title, year · episodes, genres and MAL score over a dark fade at the bottom.
+ */
+function FullPage({
+  items,
+  firstNumber,
+  total,
+  position,
+  pageCount,
+  brandName,
+  brandHandle,
+}: CuratedListPageProps) {
+  const item = items[0];
+  const titleRef = useRef<HTMLDivElement>(null);
+  const [titleSize, setTitleSize] = useState<number>(FULL.title.minSize + 10);
+  const [ready, setReady] = useState(false);
+
+  useFontFit(
+    () => {
+      if (titleRef.current) setTitleSize(fitInto(titleRef.current, FULL.title));
+    },
+    () => setReady(true),
+    [item?.displayTitle],
+  );
+  if (!item) return null;
+
+  const genres = (item.genres ?? []).slice(0, 3);
+  const meta = animeMetaLine({ ...item, type: null });
+  const art = item.artUrl ?? item.coverUrl ?? item.bannerUrl ?? null;
+
+  return (
+    <div style={root} data-poster-ready={ready ? 'true' : 'false'}>
+      {art ? (
+        <img
+          src={art}
+          alt=""
+          referrerPolicy="no-referrer"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            maxWidth: 'none',
+            objectFit: 'cover',
+            objectPosition: 'center 25%',
+          }}
+        />
+      ) : null}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            'linear-gradient(to bottom, rgba(7,9,15,0.8) 0%, rgba(7,9,15,0.15) 22%, rgba(7,9,15,0) 42%, rgba(7,9,15,0.78) 68%, rgba(7,9,15,0.96) 100%)',
+        }}
+      />
+      {/* Brand name runs up the left edge, from the top-left corner, instead of a header bar. */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 22,
+          top: 28,
+          writingMode: 'vertical-rl',
+          transform: 'rotate(180deg)',
+          fontSize: 28,
+          fontWeight: 700,
+          letterSpacing: 6,
+          textTransform: 'uppercase',
+          color: 'rgba(255,255,255,0.85)',
+          textShadow: '0 2px 10px rgba(0,0,0,0.8)',
+        }}
+      >
+        {brandName}
+      </div>
+
+      <div
+        style={{
+          position: 'absolute',
+          left: CL.padding,
+          right: CL.padding,
+          bottom: 80,
+          display: 'flex',
+          alignItems: 'flex-end',
+          gap: 32,
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div
+            style={{
+              alignSelf: 'flex-start',
+              background: C.highlight,
+              color: CL.background,
+              padding: '6px 22px',
+              fontSize: 44,
+              fontWeight: 800,
+              lineHeight: 1,
+            }}
+          >
+            {String(firstNumber).padStart(2, '0')} / {total}
+          </div>
+          <div
+            ref={titleRef}
+            style={{
+              fontSize: titleSize,
+              lineHeight: FULL.title.lineHeight,
+              fontWeight: 800,
+              textShadow: '0 4px 20px rgba(0,0,0,0.8)',
+            }}
+          >
+            {(() => {
+              // "Character - Anime": the character name (before the first " - ") is highlighted blue.
+              const at = item.displayTitle.indexOf(' - ');
+              if (at < 1) return item.displayTitle;
+              return (
+                <>
+                  <span style={{ color: C.highlight }}>{item.displayTitle.slice(0, at)}</span>
+                  {item.displayTitle.slice(at)}
+                </>
+              );
+            })()}
+          </div>
+          {meta ? (
+            <div
+              style={{
+                fontSize: 34,
+                fontWeight: 700,
+                letterSpacing: 0.5,
+                textShadow: '0 2px 12px rgba(0,0,0,0.8)',
+              }}
+            >
+              {meta}
+            </div>
+          ) : null}
+          {genres.length > 0 ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              {genres.map((genre) => (
+                <span
+                  key={genre}
+                  style={{
+                    background: 'rgba(255,255,255,0.22)',
+                    padding: '4px 16px',
+                    fontSize: 24,
+                    fontWeight: 700,
+                    letterSpacing: 0.5,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {genre}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <div
+          style={{
+            flexShrink: 0,
+            width: 230,
+            boxSizing: 'border-box',
+            padding: '16px 0 14px',
+            textAlign: 'center',
+            background: 'rgba(7,9,15,0.62)',
+            border: '1px solid rgba(255,255,255,0.22)',
+            borderRadius: 16,
+          }}
+        >
+          {typeof item.dateLabel === 'string' ? (
+            <div style={{ fontSize: 56, fontWeight: 800, lineHeight: 1 }}>{item.dateLabel}</div>
+          ) : (
+            <>
+              <div style={{ fontSize: 76, fontWeight: 800, lineHeight: 1, whiteSpace: 'nowrap' }}>
+                <span style={{ color: C.highlight, fontSize: 44, marginRight: 8 }}>★</span>
+                {formatScore(item.score)}
+              </div>
+              <div
+                style={{
+                  marginTop: 6,
+                  fontSize: 20,
+                  fontWeight: 700,
+                  letterSpacing: 3,
+                  color: C.muted,
+                }}
+              >
+                MAL SCORE
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       <div

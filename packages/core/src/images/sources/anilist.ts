@@ -89,7 +89,8 @@ export class AniListClient {
   }
 
   /**
-   * Anime that premiered on a calendar day in any year, most popular first. Entries without a MAL id or a
+   * TV anime that premiered on a calendar day in any year, most popular first. Only the first season
+   * counts: anything with an anime prequel is dropped. Entries without a MAL id or a
    * complete start date are dropped (the poster needs both). AniList can be a day off for premieres near
    * midnight in Japan, so the caller confirms the date against MyAnimeList before posting.
    */
@@ -110,7 +111,7 @@ export class AniListClient {
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         query: PREMIERED_QUERY,
-        variables: { pattern: `%${two(month)}${two(day)}`, perPage: limit },
+        variables: { pattern: `%${two(month)}${two(day)}`, perPage: PREMIERE_PAGE_SIZE },
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -123,6 +124,11 @@ export class AniListClient {
     for (const media of parsed.data.data.Page.media) {
       const { year, month: m, day: d } = media.startDate;
       if (!media.idMal || !year || !m || !d) continue;
+      // A prequel means this is season 2 or later (or a continuation); only the first one is an anniversary.
+      const isSequel = (media.relations?.edges ?? []).some(
+        (edge) => edge.relationType === 'PREQUEL' && edge.node?.type === 'ANIME',
+      );
+      if (isSequel) continue;
       candidates.push({
         anilistId: media.id,
         malId: media.idMal,
@@ -136,14 +142,14 @@ export class AniListClient {
         bannerUrl: media.bannerImage,
       });
     }
-    return candidates;
+    return candidates.slice(0, limit);
   }
 }
 
 const PREMIERED_QUERY = `
 query ($pattern: String, $perPage: Int) {
   Page(perPage: $perPage) {
-    media(type: ANIME, startDate_like: $pattern, sort: POPULARITY_DESC, isAdult: false, format_in: [TV, TV_SHORT, MOVIE, ONA, OVA]) {
+    media(type: ANIME, startDate_like: $pattern, sort: POPULARITY_DESC, isAdult: false, format: TV) {
       id
       idMal
       title { romaji english }
@@ -153,6 +159,7 @@ query ($pattern: String, $perPage: Int) {
       startDate { year month day }
       coverImage { extraLarge large }
       bannerImage
+      relations { edges { relationType node { type } } }
     }
   }
 }`;
@@ -175,11 +182,25 @@ const premieredSchema = z.object({
           }),
           coverImage: z.object({ extraLarge: z.string().nullable(), large: z.string().nullable() }),
           bannerImage: z.string().nullable(),
+          relations: z
+            .object({
+              edges: z.array(
+                z.object({
+                  relationType: z.string().nullable(),
+                  node: z.object({ type: z.string().nullable() }).nullable(),
+                }),
+              ),
+            })
+            .nullable()
+            .optional(),
         }),
       ),
     }),
   }),
 });
+
+/** Most AniList allows per page; asked for so the sequels dropped afterwards do not leave the list short. */
+const PREMIERE_PAGE_SIZE = 50;
 
 /** One anime that premiered on the day being looked up, as reported by AniList. */
 export interface PremiereCandidate {
@@ -188,7 +209,7 @@ export interface PremiereCandidate {
   /** Romaji title (MyAnimeList's main title). */
   title: string;
   titleEnglish: string | null;
-  /** AniList format: TV, TV_SHORT, MOVIE, ONA, OVA. */
+  /** AniList format; the lookup only asks for TV. */
   format: string | null;
   episodes: number | null;
   popularity: number;

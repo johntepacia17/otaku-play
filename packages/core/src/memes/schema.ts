@@ -32,3 +32,28 @@ export type Meme = z.infer<typeof memeSchema>;
 export function parseMeme(json: unknown): Meme {
   return memeSchema.parse(json);
 }
+
+/**
+ * A "scene meme": 3-6 subtitled screenshots of an airing anime (saved by the user into the scene inbox)
+ * stacked into one collage with thin blue borders on a background colour taken from the stills. Stored in
+ * `Post.meme` of a MEME post, told apart from Reddit reposts by `kind: 'scene'`.
+ */
+export const sceneMemeSchema = z.object({
+  kind: z.literal('scene'),
+  animeTitle: z.string().min(1),
+  malId: z.number().int().positive().nullable(),
+  /** OtakuPlay's own hook line, the first line of the caption. */
+  line: z.string().min(1),
+  /** Rows of image indexes (into `files`), 1 or 2 per row. */
+  layout: z
+    .array(z.array(z.number().int().min(0)).min(1).max(2))
+    .min(2)
+    .max(4),
+  /** Background colour around the collage, "#rrggbb". */
+  background: z.string().regex(/^#[0-9a-f]{6}$/i),
+  /** The screenshot file names, in the order `layout` refers to them. */
+  files: z.array(z.string().min(1)).min(3).max(6),
+  width: z.number().int().min(1),
+  height: z.number().int().min(1),
+});
+export type SceneMeme = z.infer<typeof sceneMemeSchema>;

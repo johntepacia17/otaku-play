@@ -182,7 +182,7 @@ describe('buildAnniversaryCopy', () => {
 });
 
 describe('AniListClient.premieredOn', () => {
-  const media = (idMal: number | null, startDate: object) => ({
+  const media = (idMal: number | null, startDate: object, relations: object[] = []) => ({
     id: idMal ?? 99,
     idMal,
     title: { romaji: 'Romaji', english: ' English ' },
@@ -192,6 +192,7 @@ describe('AniListClient.premieredOn', () => {
     startDate,
     coverImage: { extraLarge: 'https://s4.anilist.co/x.jpg', large: null },
     bannerImage: null,
+    relations: { edges: relations },
   });
 
   const clientFor = (medias: object[], ok = true) => {
@@ -212,7 +213,9 @@ describe('AniListClient.premieredOn', () => {
     ]);
     const hits = await client.premieredOn(4, 5);
 
-    expect(JSON.parse(calls[0]!.body).variables).toEqual({ pattern: '%0405', perPage: 30 });
+    const body = JSON.parse(calls[0]!.body);
+    expect(body.variables).toEqual({ pattern: '%0405', perPage: 50 });
+    expect(body.query).toMatch(/format: TV\)/);
     expect(hits).toHaveLength(2);
     expect(hits[0]).toMatchObject({
       malId: 1482,
@@ -231,6 +234,31 @@ describe('AniListClient.premieredOn', () => {
       media(8, { year: 2010, month: 10, day: 3 }),
     ]);
     expect((await client.premieredOn(10, 3)).map((hit) => hit.malId)).toEqual([8]);
+  });
+
+  it('keeps only first seasons: anything with an anime prequel is dropped', async () => {
+    const date = { year: 2010, month: 10, day: 3 };
+    const { client } = clientFor([
+      media(1, date, [{ relationType: 'PREQUEL', node: { type: 'ANIME' } }]),
+      media(2, date, [
+        { relationType: 'SEQUEL', node: { type: 'ANIME' } },
+        { relationType: 'ADAPTATION', node: { type: 'MANGA' } },
+        { relationType: 'PREQUEL', node: { type: 'MANGA' } },
+      ]),
+      media(3, date),
+    ]);
+    expect((await client.premieredOn(10, 3)).map((hit) => hit.malId)).toEqual([2, 3]);
+  });
+
+  it('caps the result at the limit after dropping sequels', async () => {
+    const date = { year: 2010, month: 10, day: 3 };
+    const { client } = clientFor([
+      media(1, date, [{ relationType: 'PREQUEL', node: { type: 'ANIME' } }]),
+      media(2, date),
+      media(3, date),
+      media(4, date),
+    ]);
+    expect((await client.premieredOn(10, 3, 2)).map((hit) => hit.malId)).toEqual([2, 3]);
   });
 
   it('rejects impossible days and reports an outage', async () => {

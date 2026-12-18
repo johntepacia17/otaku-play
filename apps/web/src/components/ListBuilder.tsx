@@ -7,7 +7,7 @@ import { createCuratedListAction, searchListAnimeAction, type ListSearchHit } fr
 const MIN_ITEMS = 3;
 const MAX_ITEMS = 20;
 /** Must match LIST_PAGE_SIZE in core. */
-const PAGE_SIZE = 4;
+const PAGE_SIZE = 1;
 
 const meta = (anime: ListSearchHit) =>
   [anime.year, anime.type, anime.score ? `★ ${anime.score.toFixed(2)}` : null]
@@ -205,7 +205,7 @@ export function ListBuilder({ defaultTag }: { defaultTag: string }) {
         ) : (
           <p className="text-xs text-zinc-400">
             Makes a cover plus {Math.ceil(picked.length / PAGE_SIZE)}{' '}
-            {Math.ceil(picked.length / PAGE_SIZE) === 1 ? 'page' : 'pages'} of up to four anime. You
+            {Math.ceil(picked.length / PAGE_SIZE) === 1 ? 'page' : 'pages'} (one anime each). You
             review it before anything is posted.
           </p>
         )}

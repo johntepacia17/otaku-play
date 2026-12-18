@@ -13,7 +13,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { getEnv, createLogger } from '@otakuplay/core/config';
-import { AniListClient } from '@otakuplay/core/images';
+import { AniListClient, JikanClient } from '@otakuplay/core/images';
 import {
   CuratedListService,
   MAX_LIST_ITEMS,
@@ -84,6 +84,7 @@ try {
         db,
         lookup,
         art: new AniListClient(),
+        pictures: (malId) => new JikanClient().pictures(malId),
         posts: {
           async render(id) {
             const { curatedList } = await db.post.findUniqueOrThrow({ where: { id } });

@@ -2,6 +2,7 @@ import type { PrismaClient } from '@otakuplay/db';
 import { PublishError } from '../config/errors';
 import type { FacebookClient } from '../publish/facebook.client';
 import { fetchImage } from '../images/image-fetcher';
+import { toDbSafeText } from '../news/html';
 import { RANKING_TAG } from '../rankings/copy';
 import { ANNIVERSARY_TAG } from '../anniversaries/copy';
 import { anniversarySchema } from '../anniversaries/schema';
@@ -57,8 +58,19 @@ export async function updatePostFields(db: PrismaClient, postId: string, input: 
     anniversaryTitle,
     listTitles,
     upcomingTitles,
-    ...edits
+    ...rawEdits
   } = input;
+  // A WIN1252 dev database rejects emoji and symbols typed into the editor (see `toDbSafeText`).
+  const edits = {
+    ...rawEdits,
+    tag: toDbSafeText(rawEdits.tag),
+    headline: toDbSafeText(rawEdits.headline),
+    highlight: toDbSafeText(rawEdits.highlight),
+    subtitle: toDbSafeText(rawEdits.subtitle),
+    caption: toDbSafeText(rawEdits.caption).trim(),
+    imageCredit: toDbSafeText(rawEdits.imageCredit),
+    hashtags: rawEdits.hashtags.map(toDbSafeText),
+  };
   const highlight = edits.highlight.trim().toUpperCase();
   const headline = edits.headline.trim().replace(/\s+/g, ' ').toUpperCase();
   if (highlight && !headline.includes(highlight)) {

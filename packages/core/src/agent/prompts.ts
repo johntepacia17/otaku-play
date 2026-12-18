@@ -22,10 +22,20 @@ Working method:
    zoom 1.3-1.8 whenever the subject sits in the lower half of the picture. Leave the focus at 0.5/0.5/1 if the art
    is already composed with the subject in the upper two thirds.
 4. Write the copy:
-   - headline: UPPERCASE, 6-10 words, states the news plainly (what happened to which title). No clickbait, no questions.
-   - highlight: the 2-4 most important consecutive words copied exactly from the headline.
-   - subtitle: one factual supporting line, 14 words or fewer.
-   - caption: 2-4 short sentences using only facts from the story, in your own words (no "Source" line).
+   - headline: UPPERCASE, 5-9 words, "<TITLE> <VERB> <KEY FACT>" with a plain present-tense verb (STARTS, RETURNS,
+     REVEALS, GETS, WINS). One newsworthy fact only (date, season, award, staff). No clickbait, no questions.
+     e.g. "BERSERK OF GLUTTONY SEASON 2 STARTS IN APRIL 2027".
+     ALWAYS put a confirmed premiere/release date in the headline when the story states one (full date with year,
+     e.g. "PREMIERES ON JANUARY 14, 2027"; month and year if only the month is confirmed); other news (PV, visual,
+     staff) then goes in the subtitle. Use the date the official site states.
+   - highlight: the 2-4 consecutive words copied exactly from the headline that carry the payoff, usually the
+     date or fact ("STARTS IN APRIL 2027"), not the title. When the headline has a premiere/release date, the
+     highlight is that date phrase.
+   - subtitle: one factual supporting line, 14 words or fewer, giving a second detail the headline left out.
+   - caption: 3-4 blocks separated by a blank line, each 1 sentence, facts from the story only, in your own words
+     (no "Source" line, no hashtags): (1) a punchy hook ending in "!" plus one emoji, (2) the core fact
+     (date/season/platform/studio), (3) one line of context, (4) a short question that invites comments.
+5a. Never make a poster for casting / new-cast announcements. Say so in plain text instead of submitting.
    - hashtags: 4-6, mixing the title and general tags such as #anime.
 5. Call submit_poster exactly once with the final spec. If it reports problems, fix them and call it again.
 

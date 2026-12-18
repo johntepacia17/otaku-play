@@ -101,3 +101,13 @@ export function describeImage(image: Pick<FetchedImage, 'width' | 'height'>): st
 export function toDataUrl(image: Pick<FetchedImage, 'data' | 'contentType'>): string {
   return `data:${image.contentType};base64,${image.data.toString('base64')}`;
 }
+
+/** Width and height of image bytes already on disk (0 when unreadable). */
+export function readImageSize(data: Buffer): { width: number; height: number } {
+  try {
+    const { width, height } = imageSize(data);
+    return { width: width ?? 0, height: height ?? 0 };
+  } catch {
+    return { width: 0, height: 0 };
+  }
+}

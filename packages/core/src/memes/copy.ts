@@ -1,17 +1,13 @@
 import { AppError } from '../config/errors';
-import { memeSchema, type Meme } from './schema';
+import { memeSchema, sceneMemeSchema, type Meme } from './schema';
 
 export const MEME_TAG = 'MEME';
 export const MEME_HASHTAGS = ['#anime', '#animememes', '#otakuplay'];
 export const MAX_MEME_LINE_LENGTH = 200;
 
-/** "Credit: u/name on r/Animemes", the line every reposted meme carries. */
-export const memeCredit = (meme: Pick<Meme, 'author' | 'subreddit'>) =>
-  `Credit: u/${meme.author} on r/${meme.subreddit}`;
-
-/** The hook above the credit: OtakuPlay's own line when Claude Code wrote one, the Reddit title otherwise. */
+/** The caption is just the hook: OtakuPlay's own line when Claude Code wrote one, the Reddit title otherwise. */
 export function buildMemeCaption(meme: Meme): string {
-  return `${(meme.line ?? meme.title).trim()}\n\n${memeCredit(meme)}`;
+  return (meme.line ?? meme.title).trim();
 }
 
 /** Problems with a hook line; empty when it can be used. */
@@ -28,8 +24,10 @@ export function validateMemeLine(line: string): string[] {
   return problems;
 }
 
-/** "r/Animemes · u/author", for lists and headings. */
+/** "r/Animemes · u/author" (Reddit repost) or "Scene · <anime>" (scene collage), for lists and headings. */
 export function memeLabel(json: unknown): string | null {
+  const scene = sceneMemeSchema.safeParse(json);
+  if (scene.success) return `Scene · ${scene.data.animeTitle}`;
   const parsed = memeSchema.safeParse(json);
   return parsed.success ? `r/${parsed.data.subreddit} · u/${parsed.data.author}` : null;
 }

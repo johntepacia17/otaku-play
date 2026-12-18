@@ -2,7 +2,6 @@
 
 import {
   AnniversaryPoster,
-  CURATED_LIST,
   CuratedListCover,
   CuratedListPage,
   Poster,
@@ -36,6 +35,10 @@ export interface RankingEditorItem {
   rankChange?: number | null;
   badge?: string | null;
 }
+
+/** Hand-picked art is stored as `storage://art/<file>`; the browser gets it through /api/art. */
+const viewableArt = (url: string | null | undefined) =>
+  url?.startsWith('storage://art/') ? `/api/art/${url.slice('storage://art/'.length)}` : (url ?? null);
 
 export interface ListEditorItem extends CuratedListPosterItem {
   malId: number;
@@ -117,8 +120,9 @@ const SCHEDULE_MAX_MS = 30 * 24 * 60 * 60 * 1000 - 60 * 60 * 1000;
 /** A Date as the "YYYY-MM-DDTHH:mm" string a datetime-local input uses, in the viewer's time zone. */
 const toLocalInput = (date: Date) =>
   new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-/** Must match LIST_PAGE_SIZE in core. */
-const LIST_PAGE_SIZE = 4;
+/** Must match LIST_PAGE_SIZE / UPCOMING_PAGE_SIZE in core. */
+const LIST_PAGE_SIZE = 1;
+const UPCOMING_PAGE_SIZE = 4;
 
 export function PostEditor(props: PostEditorProps) {
   const [f, setF] = useState(props.initial);
@@ -135,7 +139,7 @@ export function PostEditor(props: PostEditorProps) {
   const list = isList ? props.curatedList : isUpcoming ? props.upcoming : null;
   // Which image of a list set the live preview shows (0 is the cover).
   const [page, setPage] = useState(0);
-  const listPageCount = list ? 1 + Math.ceil(list.items.length / LIST_PAGE_SIZE) : 1;
+  const listPageCount = list ? 1 + Math.ceil(list.items.length / (isUpcoming ? UPCOMING_PAGE_SIZE : LIST_PAGE_SIZE)) : 1;
   const set =
     (key: Exclude<keyof typeof f, 'titles'>) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -224,14 +228,16 @@ export function PostEditor(props: PostEditorProps) {
                 <ListPreview
                   items={list.items.map((item) => ({
                     ...item,
+                    artUrl: viewableArt(item.artUrl),
                     displayTitle: f.titles[String(item.malId)]?.trim() || item.displayTitle,
                   }))}
                   page={Math.min(page, listPageCount - 1)}
                   pageCount={listPageCount}
+                  layout={isUpcoming ? 'rows' : 'full'}
                   tag={f.tag || (isUpcoming ? 'UPCOMING SEASON' : 'RECOMMENDATIONS')}
                   headline={f.headline.toUpperCase()}
                   highlight={f.highlight.toUpperCase()}
-                  heroImageUrl={f.imageUrl}
+                  heroImageUrl={viewableArt(f.imageUrl) ?? f.imageUrl}
                   heroImageSize={imageSize}
                   focus={{ x: Number(f.focusX), y: Number(f.focusY), zoom: Number(f.zoom) }}
                   brandName={props.brand.brandName}
@@ -677,6 +683,7 @@ function ListPreview({
   items,
   page,
   pageCount,
+  layout,
   tag,
   headline,
   highlight,
@@ -689,6 +696,7 @@ function ListPreview({
   items: ListEditorItem[];
   page: number;
   pageCount: number;
+  layout: 'rows' | 'full';
   tag: string;
   headline: string;
   highlight: string;
@@ -706,12 +714,12 @@ function ListPreview({
         tag={tag}
         headline={headline}
         highlight={highlight}
-        covers={items.slice(0, CURATED_LIST.cover.fan.maxCovers).map((item) => item.coverUrl)}
         total={items.length}
       />
     );
   }
-  const first = (page - 1) * LIST_PAGE_SIZE;
+  const pageSize = layout === 'rows' ? UPCOMING_PAGE_SIZE : LIST_PAGE_SIZE;
+  const first = (page - 1) * pageSize;
   return (
     <CuratedListPage
       // A new page has other rows, so remount to refit the titles.
@@ -719,7 +727,8 @@ function ListPreview({
       {...art}
       tag={tag}
       listTitle={headline}
-      items={items.slice(first, first + LIST_PAGE_SIZE)}
+      items={items.slice(first, first + pageSize)}
+      layout={layout}
       firstNumber={first + 1}
       total={items.length}
       position={page + 1}

@@ -83,8 +83,10 @@ export function buildContainer(env: Env = getEnv()) {
     log,
   });
 
+  const jikan = new JikanClient();
   const curatedLists = new CuratedListService({
     db,
+    pictures: (malId) => jikan.pictures(malId),
     lookup: createAnimeLookup({ malClientId: env.MAL_CLIENT_ID || undefined, log }),
     art: new AniListClient(),
     posts,

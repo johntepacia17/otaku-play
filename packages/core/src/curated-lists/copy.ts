@@ -10,6 +10,13 @@ export const MAX_LIST_CAPTION_LENGTH = MAX_CAPTION_LENGTH * 2;
 const truncate = (text: string, max: number) =>
   text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 
+/** "Character - Anime" falls back to the character name alone before it would be cut off with an ellipsis. */
+const captionTitle = (title: string, max: number) => {
+  if (title.length <= max) return title;
+  const at = title.indexOf(' - ');
+  return truncate(at > 0 ? title.slice(0, at) : title, max);
+};
+
 const unique = (tags: (string | null)[]) => {
   const seen = new Set<string>();
   return tags.filter((tag): tag is string => {
@@ -42,7 +49,7 @@ export function buildCuratedListCopy(list: CuratedList, headline: string) {
   for (const maxTitle of [60, 44, 34, 26, 20]) {
     const lines = list.items.map((item, index) => {
       const facts = factsLine(item);
-      return `${index + 1}. ${truncate(item.displayTitle, maxTitle)}${facts ? ` (${facts})` : ''}`;
+      return `${index + 1}. ${captionTitle(item.displayTitle, maxTitle)}${facts ? ` (${facts})` : ''}`;
     });
     caption = [
       list.intro ?? `${headline}:`,

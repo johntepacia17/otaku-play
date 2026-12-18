@@ -5,8 +5,9 @@ import { toDbSafeText } from '../news/html';
 import { posterKey } from '../posts/post.service';
 import type { Storage } from '../storage/storage';
 import { MEME_HASHTAGS, MEME_TAG, buildMemeCaption, validateMemeLine } from './copy';
-import { MEME_SUBREDDITS, type MemeSource } from './reddit';
-import { memeSchema, type Meme, type MemeCandidate } from './schema';
+import { MEME_SUBREDDITS, redditPermalink, type MemeSource } from './reddit';
+import { memeSchema, sceneMemeSchema, type Meme, type MemeCandidate } from './schema';
+import { buildSceneCaption } from './scene';
 
 const SKIPPED_KEY = 'memes.skipped';
 const MAX_SKIPPED = 500;
@@ -117,6 +118,8 @@ export async function createMemePost(
   const meme: Meme = {
     ...candidate,
     title: toDbSafeText(candidate.title),
+    // A candidate cached by an older run may still carry the title slug.
+    permalink: redditPermalink(candidate.subreddit, candidate.redditId),
     width: image.width,
     height: image.height,
     line: cleanLine,
@@ -168,6 +171,15 @@ export async function setMemeLine(db: PrismaClient, postId: string, line: string
   const problems = validateMemeLine(clean);
   if (problems.length > 0) throw new AppError(problems.join(' '));
 
+  const scene = sceneMemeSchema.safeParse(post.meme);
+  if (scene.success) {
+    const caption = buildSceneCaption(clean, scene.data.animeTitle);
+    await db.post.update({
+      where: { id: postId },
+      data: { meme: { ...scene.data, line: clean } as unknown as object, caption },
+    });
+    return caption;
+  }
   const next: Meme = { ...memeSchema.parse(post.meme), line: clean };
   const caption = buildMemeCaption(next);
   await db.post.update({

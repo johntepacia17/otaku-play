@@ -1,7 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { notFound } from 'next/navigation';
 import {
   AnniversaryPoster,
-  CURATED_LIST,
   CuratedListCover,
   CuratedListPage,
   Poster,
@@ -12,11 +13,12 @@ import {
 import { parseAnniversary } from '@otakuplay/core/anniversaries';
 import {
   LIST_PAGE_SIZE,
+  UPCOMING_PAGE_SIZE,
   listPageCount,
   pageItems,
   parseCuratedList,
 } from '@otakuplay/core/curated-lists';
-import { assertPublicUrl, fetchImage, toDataUrl } from '@otakuplay/core/images';
+import { assertPublicUrl, fetchImage, readImageSize, toDataUrl } from '@otakuplay/core/images';
 import { parseRanking } from '@otakuplay/core/rankings';
 import { parseRecommendation } from '@otakuplay/core/recommendations';
 import { verifyRenderToken } from '@otakuplay/core/render';
@@ -27,10 +29,22 @@ import { db, env } from '@/lib/services';
 
 export const dynamic = 'force-dynamic';
 
+/** Hand-picked high-res art kept on disk (`storage://art/<file>`), for stills with no public URL. */
+const LOCAL_ART = 'storage://art/';
+
+async function inlineLocalArt(url: string) {
+  const name = url.slice(LOCAL_ART.length);
+  if (!/^[\w.-]+\.(png|jpe?g|webp)$/i.test(name)) return null;
+  const data = await readFile(join(env().STORAGE_DIR, 'art', name));
+  const type = /\.png$/i.test(name) ? 'image/png' : /\.webp$/i.test(name) ? 'image/webp' : 'image/jpeg';
+  return { dataUrl: toDataUrl({ data, contentType: type }), ...readImageSize(data) };
+}
+
 /** Inlines an image as a data URL so the screenshot never depends on a remote host. Null when it cannot be fetched. */
 async function inlineImage(url: string | null) {
   if (!url) return null;
   try {
+    if (url.startsWith(LOCAL_ART)) return await inlineLocalArt(url);
     await assertPublicUrl(url);
     const image = await fetchImage(url);
     return { dataUrl: toDataUrl(image), width: image.width, height: image.height };
@@ -55,7 +69,7 @@ export default async function RenderPage({
   if (!post?.imageUrl || !post.headline) notFound();
   const brand = await getSettings(db());
 
-  // Lists and upcoming-season sets are the same multi-image layout: a cover, then pages of four cards.
+  // Lists and upcoming-season sets are the same multi-image layout: a cover, then one full page per anime (upcoming: pages of four cards).
   // An upcoming card shows the premiere date where a list card shows the MAL score.
   if (post.template === 'CURATED_LIST' || post.template === 'UPCOMING') {
     const listItems: CuratedListPosterItem[] =
@@ -68,19 +82,23 @@ export default async function RenderPage({
     if (listItems.length === 0) notFound();
     // Image 0 is the cover; image N shows the anime from (N-1)*LIST_PAGE_SIZE on.
     const pageIndex = Number(page ?? 0);
-    const pageCount = listPageCount(listItems.length);
+    const pageSize = post.template === 'UPCOMING' ? UPCOMING_PAGE_SIZE : LIST_PAGE_SIZE;
+    const pageCount = listPageCount(listItems.length, pageSize);
     if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= pageCount) notFound();
 
     const shown =
       pageIndex === 0
-        ? listItems.slice(0, CURATED_LIST.cover.fan.maxCovers)
-        : pageItems(listItems, pageIndex);
+        ? []
+        : pageItems(listItems, pageIndex, pageSize);
     // The cover shows only covers; list pages also need each card's banner.
-    const [hero, covers, banners] = await Promise.all([
+    const [hero, covers, banners, arts] = await Promise.all([
       inlineImage(post.imageUrl),
       Promise.all(shown.map((item) => inlineImage(item.coverUrl))),
       Promise.all(
         shown.map((item) => (pageIndex === 0 ? null : inlineImage(item.bannerUrl ?? null))),
+      ),
+      Promise.all(
+        shown.map((item) => (pageIndex === 0 ? null : inlineImage(item.artUrl ?? null))),
       ),
     ]);
     const art = {
@@ -100,7 +118,6 @@ export default async function RenderPage({
             tag={post.tag}
             headline={post.headline}
             highlight={post.highlight}
-            covers={covers.map((cover) => cover?.dataUrl ?? null)}
             total={listItems.length}
           />
         ) : (
@@ -112,8 +129,10 @@ export default async function RenderPage({
               ...item,
               coverUrl: covers[index]?.dataUrl ?? null,
               bannerUrl: banners[index]?.dataUrl ?? null,
+              artUrl: arts[index]?.dataUrl ?? null,
             }))}
-            firstNumber={(pageIndex - 1) * LIST_PAGE_SIZE + 1}
+            firstNumber={(pageIndex - 1) * pageSize + 1}
+            layout={post.template === 'UPCOMING' ? 'rows' : 'full'}
             total={listItems.length}
             position={pageIndex + 1}
             pageCount={pageCount}

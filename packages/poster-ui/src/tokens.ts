@@ -223,7 +223,7 @@ export interface AnniversaryPosterProps {
 export const CURATED_LIST = {
   padding: 56,
   background: '#07090f',
-  /** Must match LIST_PAGE_SIZE in core. */
+  /** Compact layout (upcoming season): must match UPCOMING_PAGE_SIZE in core. */
   rowsPerPage: 4,
   /** Centered header: tag kicker, headline (fitted to two lines), range line. */
   header: {
@@ -241,12 +241,8 @@ export const CURATED_LIST = {
     scoreInset: 22,
   },
   footer: { bottom: 22, fontSize: 24 },
-  /** Cover image: the fan of covers fills the space between the masthead and the headline block. */
-  cover: {
-    top: 150,
-    bottom: 112,
-    fan: { coverWidth: 240, coverHeight: 336, maxCovers: 5, step: 0.74, tilt: 5, drop: 14 },
-  },
+  /** Cover image: the text block sits between these offsets from the top and bottom. */
+  cover: { top: 150, bottom: 112 },
   /** The follow card under a short last page never grows past this. */
   followMaxHeight: 380,
   headline: { minSize: 64, maxSize: 124, maxLines: 3, lineHeight: 1.04 },
@@ -271,6 +267,8 @@ export interface CuratedListPosterItem {
   coverUrl: string | null;
   /** Wide AniList art behind the card; the cover (blurred) is used when absent. */
   bannerUrl?: string | null;
+  /** Full-page art for the one-anime-per-page layout; falls back to the cover. */
+  artUrl?: string | null;
   genres?: string[];
 }
 
@@ -287,8 +285,6 @@ export interface CuratedListCoverProps extends CuratedListArtProps {
   tag: string;
   headline: string;
   highlight?: string | null;
-  /** Cover art of the first few anime, for the fan under the headline. */
-  covers: (string | null)[];
   /** How many anime the whole list has ("12 TITLES"). */
   total: number;
 }
@@ -307,4 +303,6 @@ export interface CuratedListPageProps extends CuratedListArtProps {
   /** This image's place in the set (the cover is 1) and the set's size, for the footer ("2/3"). */
   position: number;
   pageCount: number;
+  /** `full` (default for lists): one anime fills the page. `rows`: up to four compact cards (upcoming). */
+  layout?: 'rows' | 'full';
 }

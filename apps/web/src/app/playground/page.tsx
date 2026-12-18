@@ -333,6 +333,7 @@ export default function Playground() {
                 total={upcomingItems.length}
                 position={pageIndex + 2}
                 pageCount={4}
+                layout="rows"
                 {...brand}
               />
             </div>

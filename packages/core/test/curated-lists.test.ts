@@ -46,21 +46,20 @@ const INTRO =
   'These are quiet stories for nights when you want the room to yourself. Each one rewards your full attention. Pick the mood that fits.';
 
 describe('list size and pages', () => {
-  it('counts the cover plus one page per four anime', () => {
-    expect(listPageCount(3)).toBe(2);
-    expect(listPageCount(4)).toBe(2);
-    expect(listPageCount(5)).toBe(3);
-    expect(listPageCount(16)).toBe(5);
-    expect(listPageCount(20)).toBe(6);
+  it('counts the cover plus one page per anime', () => {
+    expect(listPageCount(3)).toBe(4);
+    expect(listPageCount(20)).toBe(21);
+    expect(listPageCount(5, 4)).toBe(3);
   });
 
   it('slices the anime shown on each page; the cover shows none', () => {
     const items = Array.from({ length: 12 }, (_, i) => i + 1);
-    expect(LIST_PAGE_SIZE).toBe(4);
+    expect(LIST_PAGE_SIZE).toBe(1);
     expect(pageItems(items, 0)).toEqual([]);
-    expect(pageItems(items, 1)).toEqual([1, 2, 3, 4]);
-    expect(pageItems(items, 3)).toEqual([9, 10, 11, 12]);
-    expect(pageItems(items, 4)).toEqual([]);
+    expect(pageItems(items, 1)).toEqual([1]);
+    expect(pageItems(items, 12)).toEqual([12]);
+    expect(pageItems(items, 13)).toEqual([]);
+    expect(pageItems(items, 3, 4)).toEqual([9, 10, 11, 12]);
   });
 
   it('accepts 3 to 20 anime and refuses anything else', () => {
@@ -166,6 +165,7 @@ function fakeDb(post: Record<string, unknown>) {
   const row = { ...post };
   const db = {
     post: {
+      findMany: vi.fn(async () => []),
       findUniqueOrThrow: vi.fn(async () => ({ ...row })),
       update: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         Object.assign(row, data);
@@ -216,7 +216,8 @@ describe('CuratedListService.build', () => {
     expect(stored.items.map((item) => item.malId)).toEqual([3, 1, 2]);
     expect(stored.items[0]!.genres).toHaveLength(3);
     expect(row.caption).toContain('1. English 3');
-    expect(row.imageUrl).toBe(stored.items[0]!.coverUrl);
+    // The cover's background is the art of one of the list's anime.
+    expect(stored.items.map((item) => item.artUrl ?? item.coverUrl)).toContain(row.imageUrl);
     expect(render).toHaveBeenCalledWith('p1');
   });
 

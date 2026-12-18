@@ -2,7 +2,7 @@ import type { PrismaClient } from '@otakuplay/db';
 import type { PosterAgent } from '../agent/poster-agent';
 import type { PosterSpec } from '../agent/schemas';
 import { AgentError, PublishError } from '../config/errors';
-import { curatedListSchema, listPageCount } from '../curated-lists/schema';
+import { UPCOMING_PAGE_SIZE, curatedListSchema, listPageCount } from '../curated-lists/schema';
 import { upcomingSchema } from '../upcoming/schema';
 import type { Logger } from '../config/logger';
 import type { NewsService } from '../news/news.service';
@@ -166,7 +166,13 @@ export class PostService {
     const { db, renderer, storage } = this.deps;
     const post = await db.post.findUniqueOrThrow({
       where: { id: postId },
-      select: { template: true, curatedList: true, upcoming: true, posterPath: true },
+      select: {
+        template: true,
+        curatedList: true,
+        upcoming: true,
+        posterPath: true,
+        posterPages: true,
+      },
     });
     if (post.template === 'MEME') {
       // A meme is posted as downloaded; there is nothing to screenshot, so an edit only needs to go back to review.
@@ -180,16 +186,19 @@ export class PostService {
       await db.post.update({ where: { id: postId }, data: { status: 'READY', error: null } });
       return;
     }
-    // A list is a set: the cover plus one page per four anime, and an upcoming-season post is laid out
+    // A list is a set: the cover plus one full page per anime, and an upcoming-season post is laid out
     // the same way. Everything else is a single poster.
     const pages =
       post.template === 'CURATED_LIST'
         ? listPageCount(curatedListSchema.parse(post.curatedList).items.length)
         : post.template === 'UPCOMING'
-          ? listPageCount(upcomingSchema.parse(post.upcoming).items.length)
-          : 1;
+          ? listPageCount(upcomingSchema.parse(post.upcoming).items.length, UPCOMING_PAGE_SIZE)
+          : Math.max(1, post.posterPages);
+    // A news poster may carry extra "preview" pages made by scripts/previews.ts (stored images, not
+    // rendered from the web page): an edit only re-renders page 0 and keeps the previews.
+    const renderCount = post.template === 'CURATED_LIST' || post.template === 'UPCOMING' ? pages : 1;
     try {
-      for (let pageIndex = 0; pageIndex < pages; pageIndex++) {
+      for (let pageIndex = 0; pageIndex < renderCount; pageIndex++) {
         await storage.put(
           posterPageKey(postId, pageIndex),
           await renderer.render(postId, pageIndex),

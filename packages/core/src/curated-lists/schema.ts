@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { animeCardSchema } from '../recommendations/schema';
 
-export const LIST_PAGE_SIZE = 4;
+/** Curated lists: one anime per full page. */
+export const LIST_PAGE_SIZE = 1;
+/** Upcoming-season sets share the list layout but keep four compact cards per page. */
+export const UPCOMING_PAGE_SIZE = 4;
 export const MIN_LIST_ITEMS = 3;
 export const MAX_LIST_ITEMS = 20;
 
@@ -11,6 +14,8 @@ export const MAX_LIST_ITEMS = 20;
  */
 export const curatedListItemSchema = animeCardSchema.extend({
   bannerUrl: z.string().url().nullable().optional(),
+  /** The art that fills this anime's page; chosen so it differs from art used in earlier lists. */
+  artUrl: z.string().url().nullable().optional(),
 });
 export type CuratedListItem = z.infer<typeof curatedListItemSchema>;
 
@@ -35,12 +40,13 @@ export interface CuratedListParams {
 }
 
 /** Cover page plus one page per `LIST_PAGE_SIZE` anime. */
-export const listPageCount = (itemCount: number) => 1 + Math.ceil(itemCount / LIST_PAGE_SIZE);
+export const listPageCount = (itemCount: number, pageSize: number = LIST_PAGE_SIZE) =>
+  1 + Math.ceil(itemCount / pageSize);
 
 /** The anime shown on list page `page` (1-based; page 0 is the cover and shows none). */
-export function pageItems<T>(items: readonly T[], page: number): T[] {
+export function pageItems<T>(items: readonly T[], page: number, pageSize: number = LIST_PAGE_SIZE): T[] {
   if (page < 1) return [];
-  return items.slice((page - 1) * LIST_PAGE_SIZE, page * LIST_PAGE_SIZE);
+  return items.slice((page - 1) * pageSize, page * pageSize);
 }
 
 export function parseCuratedList(json: unknown): CuratedList {

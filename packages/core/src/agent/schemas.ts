@@ -56,7 +56,8 @@ export const posterSpecSchema = z.object({
     .string()
     .max(700)
     .describe(
-      'Facebook caption, 2-4 short sentences with facts from the article. No hashtags in it.',
+      'Facebook caption: 3-4 one-sentence blocks separated by a blank line (hook with one emoji, core fact, context, ' +
+        'engagement question), facts from the article only. No hashtags in it.',
     ),
   hashtags: z.array(z.string()).min(3).max(8).describe('Hashtags including the leading #.'),
 });

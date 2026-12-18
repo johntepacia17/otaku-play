@@ -169,7 +169,7 @@ polaroid, a tear-off calendar page with the premiere date, "20 YEARS AGO TODAY",
 premiere year to this year. It never names MyAnimeList and shows no score. Open **On This Day** in the dashboard
 (it defaults to today; pick any date to prepare ahead), then press **Make poster** on an anime, or **Pick for me**
 for the most popular milestone (1 year, then every 5) that has no poster this year. AniList finds what premiered on
-the day; MyAnimeList is the authority on the date, so the build fails with a clear message if the two disagree by a
+the day, TV anime only and only first seasons (movies, OVAs, ONAs and anything with an anime prequel are left out); MyAnimeList is the authority on the date, so the build fails with a clear message if the two disagree by a
 day (for example Evangelion, which AniList lists on Oct 3 and MAL on Oct 4).
 
 The caption is the intro line, a short blurb, the facts (date, type, episodes, studio) and a closing question. The
@@ -182,8 +182,8 @@ Without the dashboard: `npx tsx --env-file=.env scripts/anniversary.ts create <M
 
 ### Anime memes (one a day)
 
-A **MEME** post reposts a Reddit anime meme as it is, with the original poster credited in the caption
-(`Credit: u/name on r/Animemes`). `scripts/meme.ts candidates` reads the public RSS feeds of r/Animemes,
+A **MEME** post reposts a Reddit anime meme as it is; the caption is only a one-line hook, with no credit line.
+`scripts/meme.ts candidates` reads the public RSS feeds of r/Animemes,
 r/goodanimemes, r/anime_irl and r/AnimeFunny (Reddit's JSON API refuses anonymous clients), skips memes already used or
 rejected and anything older than 48 hours, and saves the images for Claude Code to look at. Code cannot see a
 watermark, so `/make-poster meme` has Claude Code read each image and pick the first anime meme that is safe for a
@@ -191,6 +191,16 @@ general page and has no logo, handle or site name on it; it never crops a waterm
 and creates a READY draft. A scheduled task runs it every day at 9:00 and stops at the draft: you approve and publish
 in the dashboard (the review screen shows the image and lets you edit the caption and hashtags). Needs `db:dev` and the
 web app running.
+
+### Scene memes (screenshots of an airing anime)
+
+A scene meme is a MEME post made from 3-6 subtitled screenshots of one scene of an airing anime. Run
+`/make-poster scene`: Claude Code searches the web for stills (or uses a folder you dropped into
+`storage/scenes/inbox/<folder>/`) and checks each screenshot
+(no watermarks, safe, no spoilers), identifies the anime, orders them so the subtitles land as a joke and writes a
+short hook. `scripts/scene-meme.ts` stacks them into a 1080x1350 collage (rows of one or two shots, thin blue borders,
+background colour taken from the screenshots) and makes a READY draft whose caption is `<hook>` then
+`Source: <anime title>`. The used folder moves to `storage/scenes/used/<postId>/`.
 
 ### Environment variables
 

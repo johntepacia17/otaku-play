@@ -51,13 +51,35 @@ export class CuratedListService {
       lookup: AnimeLookup;
       /** AniList, for the wide banner behind each card; without it (or without a banner) the cover is used. */
       art?: ArtLookup;
+      /** Extra MyAnimeList pictures of an anime (JikanClient.pictures), used to avoid repeating art across lists. */
+      pictures?: (malId: number) => Promise<string[]>;
       posts: CuratedListRenderPort;
       log: Logger;
       now?: () => Date;
+      /** Random source for picking art; injectable for tests. */
+      random?: () => number;
       /** Gap between AniList requests; AniList rate-limits bursts. Injectable for tests. */
       artDelayMs?: number;
     },
   ) {}
+
+  /** Every full-page art URL used by the other list posts. */
+  private async usedArt(postId: string): Promise<Set<string>> {
+    const others = await this.deps.db.post.findMany({
+      where: { template: 'CURATED_LIST', id: { not: postId } },
+      select: { curatedList: true },
+    });
+    const used = new Set<string>();
+    for (const other of others) {
+      const parsed = curatedListSchema.safeParse(other.curatedList);
+      if (!parsed.success) continue;
+      for (const item of parsed.data.items) {
+        if (item.artUrl) used.add(item.artUrl);
+        else if (item.coverUrl) used.add(item.coverUrl);
+      }
+    }
+    return used;
+  }
 
   /**
    * Also used for "Refresh anime data": titles edited by hand and the intro are kept, the caption is
@@ -66,6 +88,7 @@ export class CuratedListService {
   async build(postId: string): Promise<void> {
     const { db, lookup, art, posts, log } = this.deps;
     const artDelayMs = this.deps.artDelayMs ?? 700;
+    const random = this.deps.random ?? Math.random;
     const post = await db.post.findUniqueOrThrow({ where: { id: postId } });
     if (post.template !== 'CURATED_LIST') throw new Error(`Post ${postId} is not a list post`);
     if (!post.headline) throw new AppError('This list has no headline.');
@@ -74,6 +97,9 @@ export class CuratedListService {
     await db.post.update({ where: { id: postId }, data: { status: 'GENERATING', error: null } });
     try {
       const edited = new Map(previous.items.map((item) => [item.malId, item.displayTitle]));
+      const keptArt = new Map(previous.items.map((item) => [item.malId, item.artUrl ?? null]));
+      // Art already used by other lists, so the same anime in a new list gets a different picture.
+      const usedArt = await this.usedArt(postId);
       const items: CuratedList['items'] = [];
       // Requests run one after another: the Jikan client throttles per call, not across parallel ones.
       for (const malId of previous.malIds) {
@@ -87,7 +113,12 @@ export class CuratedListService {
         if (!details.coverUrl) {
           throw new AppError(`${details.title} (${malId}) has no cover art on MyAnimeList.`);
         }
-        const card = { ...toAnimeCard(details), bannerUrl: null as string | null };
+        const card = {
+          ...toAnimeCard(details),
+          bannerUrl: null as string | null,
+          artUrl: null as string | null,
+        };
+        const candidates: string[] = [];
         card.displayTitle = edited.get(malId) ?? card.displayTitle;
         // A banner is nice to have: a failed or empty AniList lookup only costs the banner.
         if (art) {
@@ -97,7 +128,23 @@ export class CuratedListService {
             return null;
           });
           card.bannerUrl = artwork?.bannerUrl ?? null;
+          if (artwork?.coverUrl) candidates.push(artwork.coverUrl);
         }
+        const kept = keptArt.get(malId);
+        if (kept) candidates.unshift(kept);
+        if (this.deps.pictures && !(kept && !usedArt.has(kept))) {
+          const extra = await this.deps.pictures(malId).catch((err: unknown) => {
+            log.warn({ err, malId }, 'list picture lookup failed; using the cover');
+            return [] as string[];
+          });
+          candidates.push(...extra);
+        }
+        candidates.push(details.coverUrl);
+        // First picture no earlier list used; if every one was used, the best one is repeated.
+        const fresh = [...new Set(candidates)].filter((url) => !usedArt.has(url));
+        const pool = fresh.length > 0 ? fresh : candidates.slice(0, 1);
+        card.artUrl = pool[Math.floor(random() * pool.length)] ?? null;
+        if (card.artUrl) usedArt.add(card.artUrl);
         items.push(card);
       }
 
@@ -109,8 +156,12 @@ export class CuratedListService {
       };
       const copy = buildCuratedListCopy(curatedList, post.headline);
 
-      // Keep a hero image the user picked; follow the first anime's cover otherwise.
-      const keepHero = !!post.imageUrl && post.imageUrl !== previous.items[0]?.coverUrl;
+      // Keep a hero image the user picked; otherwise the cover's background is a random preview image
+      // from one of the list's anime (the previous automatic pick counts as not picked by the user).
+      const autoArt = new Set(previous.items.flatMap((item) => [item.coverUrl, item.artUrl]));
+      const keepHero = !!post.imageUrl && !autoArt.has(post.imageUrl);
+      const heroPick = items[Math.floor(random() * items.length)]!;
+      const heroUrl = heroPick.artUrl ?? heroPick.coverUrl;
 
       await db.post.update({
         where: { id: postId },
@@ -118,7 +169,7 @@ export class CuratedListService {
           curatedList: curatedList as unknown as object,
           caption: copy.caption,
           hashtags: post.hashtags.length > 0 ? post.hashtags : copy.hashtags,
-          imageUrl: keepHero ? post.imageUrl : items[0]!.coverUrl,
+          imageUrl: keepHero ? post.imageUrl : heroUrl,
           imageWidth: keepHero ? post.imageWidth : null,
           imageHeight: keepHero ? post.imageHeight : null,
         },

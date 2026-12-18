@@ -33,6 +33,7 @@
     "pg-boss": "^12.35.1",
     "pino": "^9.0.0",
     "playwright-core": "^1.63.0",
+    "sharp": "^0.35.5",
     "zod": "^4.0.0"
   },
   "devDependencies": {
