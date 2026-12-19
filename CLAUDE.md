@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # OtakuPlay News Studio
 
 Turns MyAnimeList news into Facebook posters for facebook.com/otakuplay11. See README.md for the full picture.
@@ -10,7 +14,22 @@ Turns MyAnimeList news into Facebook posters for facebook.com/otakuplay11. See R
 
 ## Commands
 
-`npm run db:dev` (local Postgres) · `npm run dev` (web :3000 + worker) · `npm test` · `npm run typecheck` · `npm run lint`
+`npm run db:dev` (local Postgres, leave running) · `npm run db:migrate` (apply migrations; `db:generate` after schema changes) · `npm run dev` (web :3000 + worker) · `npm test` · `npm run typecheck` · `npm run lint` · `npm run format`
+
+- First-time setup: `npm install`, `cp .env.example .env`, `db:dev`, `db:migrate`, `npm run admin:set -- you@example.com` (sets the dashboard login). Node >= 22.9; local rendering uses an installed Google Chrome (production uses Playwright's Chromium).
+- One test file: `npx vitest run packages/core/test/rankings.test.ts`; one test: add `-t "name"`. Tests live in `packages/*/test`.
+- Scripts run with `npx tsx --env-file=.env scripts/<name>.ts ...` and need `db:dev` and `dev:web` running.
+- After `db:migrate` restart `npm run dev`: a running server keeps the old Prisma client.
+
+## Architecture
+
+- `packages/core` is framework-free domain logic. Services take their dependencies through constructors (`PostService`, `NewsService`, `RankingService`, ...); the only composition root is `apps/worker/src/container.ts`. Blob storage (`LocalDiskStorage`), image sources and publishers sit behind small interfaces. All env config is validated once in `packages/core/src/config/env.ts`; add new variables there and in `.env.example`.
+- Every post type (news, ranking, upcoming, recommendation, anniversary, list, meme) is a `Post` row that goes through the same pipeline: draft -> render -> READY -> dashboard review -> approve -> publish. `PostService` is the shared entry point; type-specific services build the poster spec and call it.
+- Rendering: the worker screenshots the internal `apps/web` `/render` page (signed with `RENDER_SECRET`) with headless Chromium. That page uses the same `packages/poster-ui` components as the dashboard preview, so a poster change needs no separate preview change. Posters are 1080x1350.
+- The worker (`apps/worker`) is a pg-boss queue: ingest cron, generate/render/publish jobs, the weekly-ranking cron. Publish jobs never auto-retry.
+- Data sources: MAL RSS (news), Jikan (or the official MAL API when `MAL_CLIENT_ID` is set), AniList (banners, anniversaries). Jikan is flaky (504s), so clients retry and fall back.
+- Facebook safety rails (explicit approval, per-24h cap, duplicate protection, `FB_DRY_RUN`) are enforced in `packages/core/src/publish` and `PostService`; do not bypass them.
+- Another agent's runbook for unattended runs: `docs/cowork-runbook.md`.
 
 ## Making posters
 
